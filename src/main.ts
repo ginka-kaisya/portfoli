@@ -6,6 +6,7 @@ import {
   highlights,
   impressionSeries,
   lifetime,
+  markets,
   reel,
   site,
   works,
@@ -185,13 +186,9 @@ function cardHtml(work: WorkItem, index: number): string {
     work.type === "video"
       ? `<button type="button" class="play-btn" data-play="${esc(work.id)}" aria-label="在卡片中播放「${esc(work.title)}」">${iconPlay()}<span>播放</span></button>`
       : "";
-  const preview =
-    work.type === "video" && isDirectVideo(work.src)
-      ? `<video class="card-preview" muted loop playsinline preload="none" data-src="${esc(withBase(work.src))}"></video>`
-      : "";
   return `<article class="card" data-span="${span}" style="--i:${index}">
     <div class="card-media ${esc(work.frame)}${ratio}">
-      <div class="media-slot" data-inline-for="${esc(work.id)}">${thumb(work)}${preview}</div>
+      <div class="media-slot" data-inline-for="${esc(work.id)}">${thumb(work)}</div>
       ${play}
       <button type="button" class="open-media" data-open="${esc(work.id)}" aria-label="查看「${esc(work.title)}」"></button>
     </div>
@@ -207,7 +204,7 @@ function reelHtml(): string {
   const films = reel.films
     .map(
       (film, index) => `<article class="reel-item" style="--i:${index}">
-        <div class="reel-stage" data-depth="${(0.045 + (index % 3) * 0.018).toFixed(3)}" style="--ar: ${esc(film.ratio)}">
+        <div class="reel-stage" style="--ar: ${esc(film.ratio)}">
           <img class="reel-poster" alt="" src="${esc(withBase(film.poster))}">
           <video muted loop playsinline preload="none" poster="${esc(withBase(film.poster))}" src="${esc(withBase(film.src))}"></video>
           <button type="button" class="reel-hit" data-open="${esc(film.id)}" aria-label="有声播放「${esc(film.titleZh)}」">${iconPlayMark()}</button>
@@ -225,7 +222,7 @@ function reelHtml(): string {
   const stageHeight =
     count <= 3 ? "clamp(340px, 42vw, 480px)" : count === 4 ? "clamp(240px, 26vw, 340px)" : "clamp(220px, 24vw, 320px)";
   return `<section class="section reel reveal" id="featured" aria-label="最近の作品">
-    <div class="wrap scroll-panel">
+    <div class="wrap">
       <div class="sec-head">
         <div class="sec-label"><span class="sec-no">02</span><span class="sec-en" lang="en">Featured Works</span></div>
         <h2 lang="ja">${esc(reel.title)}</h2>
@@ -233,7 +230,7 @@ function reelHtml(): string {
         <p class="reel-note"><span class="reel-note-swipe">左右滑动 · </span>静音预览 · 点开有声</p>
       </div>
     </div>
-    <div class="reel-scroll scroll-panel">
+    <div class="reel-scroll">
       <div class="reel-row" style="--reel-h: ${stageHeight}">${films}</div>
     </div>
     <div class="wrap">${aiNoteHtml()}</div>
@@ -244,32 +241,54 @@ function aiNoteHtml(): string {
   return `<p class="ai-note"><span>作品均由 AI 生成或辅助创作</span><span lang="ja">作品はすべてAIによる生成、またはAIを活用して制作しています。</span></p>`;
 }
 
-function iconSvg(kind: "people" | "film" | "play" | "order" | "yen"): string {
-  const paths: Record<typeof kind, string> = {
-    people: `<circle cx="9" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="15.5" cy="9" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 17.2c.6-2.4 2.4-3.6 4.2-3.6s3.6 1.2 4.2 3.6M13 16.2c.4-1.5 1.5-2.3 2.8-2.3 1.2 0 2.2.7 2.6 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
-    film: `<rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 9.5v5l4.2-2.5z" fill="currentColor"/>`,
-    play: `<path d="M4 16.5 8 8l4 5 3-3 5 6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`,
-    order: `<rect x="6" y="4" width="12" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 9h6M9 12.5h6M9 16h3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
-    yen: `<circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 8.5 12 12.2 15 8.5M9.2 12.2h5.6M9.2 14.6h5.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>`,
-  };
-  return `<svg class="stat-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${paths[kind]}</svg>`;
+function seriesHtml(): string {
+  const max = Math.max(...impressionSeries.points.map((point) => point.value), 1);
+  const bars = impressionSeries.points
+    .map((point, index) => {
+      const height = Math.max(8, Math.round((point.value / max) * 100));
+      const last = index === impressionSeries.points.length - 1 ? " is-last" : "";
+      return `<div class="vcol">
+        <span class="vval">${esc(String(point.value))}</span>
+        <div class="vtrack"><div class="vbar${last}" style="--h:${height}%;--i:${index}"></div></div>
+        <span class="vlab">${esc(point.label)}</span>
+      </div>`;
+    })
+    .join("");
+  const rows = impressionSeries.points
+    .map((point) => `<tr><td>${esc(point.label)}</td><td>${esc(String(point.value))} ${esc(impressionSeries.unit)}</td></tr>`)
+    .join("");
+  return `<figure class="chart">
+    <figcaption>
+      <span class="chart-title">${esc(impressionSeries.title)}</span>
+      <span class="chart-note">${esc(impressionSeries.note)}</span>
+    </figcaption>
+    <div class="vbars" role="img" aria-label="${esc(impressionSeries.title)}">${bars}</div>
+    <table class="sr-only"><caption>${esc(impressionSeries.title)}</caption><tbody>${rows}</tbody></table>
+  </figure>`;
 }
 
-function sparklineHtml(): string {
-  const values = impressionSeries.points.map((point) => point.value);
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const width = 128;
-  const height = 36;
-  const points = values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * width;
-      const y = height - 3 - ((value - min) / (max - min || 1)) * (height - 8);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
+function marketsHtml(): string {
+  const max = Math.max(...markets.items.map((item) => item.value), 1);
+  const rows = markets.items
+    .map((item, index) => {
+      const width = Math.max(6, Math.round((item.value / max) * 100));
+      return `<div class="hbar" style="--i:${index}">
+        <div class="hbar-top"><span>${esc(item.label)}</span><span>${esc(String(item.value))}${esc(markets.suffix)}</span></div>
+        <div class="htrack"><div class="hfill" style="--w:${width}%"></div></div>
+      </div>`;
     })
-    .join(" ");
-  const note = `${impressionSeries.points[0]?.label ?? ""}–${impressionSeries.points.at(-1)?.label ?? ""} · ${values.join(" / ")} ${impressionSeries.unit}`;
-  return `<svg class="spark" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" /></svg><p class="spark-note">${esc(note)}</p>`;
+    .join("");
+  const table = markets.items
+    .map((item) => `<tr><td>${esc(item.label)}</td><td>${esc(String(item.value))}${esc(markets.suffix)}</td></tr>`)
+    .join("");
+  return `<figure class="markets">
+    <figcaption>
+      <span class="chart-title">${esc(markets.title)}</span>
+      <span class="chart-note">${esc(markets.note)}</span>
+    </figcaption>
+    <div class="hlist">${rows}</div>
+    <table class="sr-only"><caption>${esc(markets.title)}</caption><tbody>${table}</tbody></table>
+  </figure>`;
 }
 
 function featureHtml(): string {
@@ -336,7 +355,7 @@ function collabsHtml(): string {
       : "";
   return `<section class="section collabs reveal" id="collabs" aria-label="合作短视频">
     <div class="wrap">
-      <div class="sec-head scroll-panel">
+      <div class="sec-head">
         <div class="sec-label"><span class="sec-no">05</span><span class="sec-en" lang="en">Collaborations</span></div>
         <h2>${esc(collabs.title)}</h2>
         <p class="collab-sub" lang="ja">${esc(collabs.titleJa)}</p>
@@ -362,7 +381,7 @@ function accountsHtml(): string {
     )
     .join("");
   return `<section class="section accounts reveal" id="accounts" aria-label="运营过的社媒账号">
-    <div class="wrap scroll-panel">
+    <div class="wrap">
       <div class="sec-head">
         <div class="sec-label"><span class="sec-no">06</span><span class="sec-en" lang="en">Accounts</span></div>
         <h2>${esc(accounts.title)}</h2>
@@ -378,6 +397,10 @@ function mountInstagramEmbeds(): void {
   const process = () => {
     window.instgrm?.Embeds.process();
   };
+  if (window.instgrm?.Embeds) {
+    process();
+    return;
+  }
   const src = "https://www.instagram.com/embed.js";
   let script = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
   if (!script) {
@@ -386,81 +409,21 @@ function mountInstagramEmbeds(): void {
     script.src = src;
     document.body.appendChild(script);
   }
-  if (window.instgrm?.Embeds) process();
-  else script.addEventListener("load", process, { once: true });
-
-  const section = document.querySelector("#collabs");
-  if (!section) return;
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      process();
-      observer.disconnect();
-    },
-    { threshold: 0.15 },
-  );
-  observer.observe(section);
+  script.addEventListener("load", process, { once: true });
 }
 
-type StatCard = {
-  label: string;
-  value: number;
-  decimals: number;
-  unit?: string;
-  prefix?: string;
-  hint: string;
-  icon: "people" | "film" | "play" | "order" | "yen";
-  accent?: boolean;
-  spark?: boolean;
-  sales?: boolean;
-};
-
 function pageHtml(): string {
-  const byLabel = (prefix: string) => highlights.find((item) => item.label.startsWith(prefix));
-  const creators = byLabel("合作达人");
-  const plays = byLabel("累计播放");
-  const delivered = byLabel("交付视频");
-  const historyCaption = "含所有任职公司 / 全在籍企業の合計";
-  const cards: StatCard[] = [
-    ...(creators ? [{ ...creators, icon: "people" as const }] : []),
-    ...(delivered ? [{ ...delivered, icon: "film" as const }] : []),
-    ...(plays ? [{ ...plays, icon: "play" as const, spark: true }] : []),
-    ...lifetime.map((item) => ({
-      label: `${item.label} / ${item.labelJa}`,
-      value: item.value,
-      decimals: 0,
-      unit: "unit" in item ? item.unit : undefined,
-      prefix: "prefix" in item ? item.prefix : undefined,
-      hint: historyCaption,
-      icon: ("prefix" in item && item.prefix ? "yen" : "order") as "yen" | "order",
-      accent: true,
-      sales: Boolean("prefix" in item && item.prefix),
-    })),
-  ];
-  const pinnedLabels = new Set(
-    [creators?.label, plays?.label, delivered?.label].filter((label): label is string => Boolean(label)),
-  );
-  const restStats = highlights.filter((item) => !pinnedLabels.has(item.label));
+  const lifetimeHtml = lifetime
+    .map(
+      (item, index) => `<article class="lifetime-card${item.prefix ? " is-sales" : ""}" style="--i:${index}">
+        <p class="lifetime-label">${esc(item.label)} <span lang="ja">/ ${esc(item.labelJa)}</span></p>
+        <p class="lifetime-value">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}<span class="num" data-count="${item.value}" data-decimals="0">${esc(item.text)}</span>${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
+        <p class="lifetime-note">含所有任职公司 / 全在籍企業の合計</p>
+      </article>`,
+    )
+    .join("");
 
-  const numberHtml = (item: { value: number; decimals: number; unit?: string; prefix?: string }, count: boolean) => {
-    const text = formatStat(item.value, item.decimals);
-    const num = count
-      ? `<span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(text)}</span>`
-      : `<span class="num">${esc(text)}</span>`;
-    return `${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}${num}${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}`;
-  };
-
-  const cardHtml = (item: StatCard) => `<article class="stat-card${item.accent ? " is-accent" : ""}${item.sales ? " is-sales" : ""}">
-        ${iconSvg(item.icon)}
-        <p class="stat-card-label">${esc(item.label)}</p>
-        <p class="stat-card-value">${numberHtml(item, true)}</p>
-        <p class="stat-card-hint">${esc(item.hint)}</p>
-        ${item.spark ? sparklineHtml() : ""}
-      </article>`;
-  const historyCards = cards.filter((item) => item.accent).map(cardHtml).join("");
-  const seasonCards = cards.filter((item) => !item.accent).map(cardHtml).join("");
-
-  const stats = restStats
+  const stats = highlights
     .map(
       (item, index) => `<article class="stat" style="--i:${index}">
         <p class="stat-label">${esc(item.label)}</p>
@@ -520,7 +483,7 @@ function pageHtml(): string {
     <section class="hero" id="top">
       <div class="hero-left">
         <p class="vert" lang="ja">協業<span lang="en">COLLABORATION</span></p>
-          <div class="hero-copy" data-depth="0.03">
+        <div class="hero-copy">
           <p class="issue"><span>01</span> ${esc(site.issue)}</p>
           <h1>${esc(site.name)}</h1>
           <p class="hero-en" lang="en">${esc(site.nameEn)}</p>
@@ -531,31 +494,32 @@ function pageHtml(): string {
         </div>
       </div>
       <figure class="hero-figure">
-        <img src="${esc(hero.image)}" alt="${esc(hero.alt)}" data-seed="hero" data-depth="0.12" fetchpriority="high" decoding="async">
-        <figcaption data-depth="-0.05"><span>Cover · 示例图片</span><span>${esc(site.locationNote)}</span></figcaption>
+        <img src="${esc(hero.image)}" alt="${esc(hero.alt)}" data-seed="hero" fetchpriority="high" decoding="async">
+        <figcaption><span>Cover · 示例图片</span><span>${esc(site.locationNote)}</span></figcaption>
       </figure>
     </section>
 
     ${reelHtml()}
 
     <section class="section figures reveal" id="figures">
-      <div class="wrap figures-frame">
+      <div class="wrap">
         <div class="sec-head">
           <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
           <h2>这一季的数字</h2>
           <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
         </div>
-        <div class="dash">
-          <div class="dash-history">${historyCards}</div>
-          <div class="dash-season">${seasonCards}</div>
-          ${stats ? `<div class="stat-grid">${stats}</div>` : ""}
+        <div class="stat-grid">${stats}</div>
+        <div class="lifetime">${lifetimeHtml}</div>
+        <div class="chart-layout">
+          ${seriesHtml()}
+          ${marketsHtml()}
         </div>
         <p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p>
       </div>
     </section>
 
     <section class="section works reveal" id="works">
-      <div class="wrap scroll-panel">
+      <div class="wrap">
         <div class="sec-head">
           <div class="sec-label"><span class="sec-no">04</span><span class="sec-en" lang="en">Selected Works</span></div>
           <h2>作品</h2>
@@ -574,12 +538,12 @@ function pageHtml(): string {
     ${accountsHtml()}
 
     <section class="section about reveal" id="about">
-      <div class="wrap about-grid scroll-panel">
+      <div class="wrap about-grid">
         <div>
           <div class="sec-label"><span class="sec-no">07</span><span class="sec-en" lang="en">Profile</span></div>
           <blockquote>${esc(about.quote)}</blockquote>
           <figure class="about-figure">
-            <img src="${esc(about.image)}" alt="${esc(about.imageAlt)}" data-seed="about" data-depth="0.07" loading="lazy" decoding="async">
+            <img src="${esc(about.image)}" alt="${esc(about.imageAlt)}" data-seed="about" loading="lazy" decoding="async">
             <figcaption>示例配图，并非本人肖像</figcaption>
           </figure>
         </div>
@@ -592,7 +556,7 @@ function pageHtml(): string {
     </section>
 
     <section class="section contact reveal" id="contact">
-      <div class="wrap scroll-panel">
+      <div class="wrap">
         <div class="sec-label"><span class="sec-no">08</span><span class="sec-en" lang="en">Contact</span></div>
         <h2>${esc(contact.title)}</h2>
         <div class="contact-list">${links}</div>
@@ -631,34 +595,7 @@ function renderGrid(): void {
   countEl!.textContent = `${label} · ${visible.length} 件`;
 }
 
-function stopCardPreview(card: HTMLElement): void {
-  card.classList.remove("is-previewing");
-  const video = card.querySelector<HTMLVideoElement>("video.card-preview");
-  if (!video) return;
-  video.pause();
-  if (video.readyState > 0) video.currentTime = 0;
-}
-
-function startCardPreview(card: HTMLElement): void {
-  if (reduceMotion || !finePointer || dialog!.open || card.classList.contains("is-playing")) return;
-  const video = card.querySelector<HTMLVideoElement>("video.card-preview");
-  if (!video) return;
-  document.querySelectorAll<HTMLElement>(".card.is-previewing").forEach((other) => {
-    if (other !== card) stopCardPreview(other);
-  });
-  if (!video.getAttribute("src")) {
-    const src = video.dataset.src;
-    if (!src) return;
-    video.src = src;
-  }
-  video.muted = true;
-  video.loop = true;
-  card.classList.add("is-previewing");
-  void video.play().catch(() => card.classList.remove("is-previewing"));
-}
-
 function resetInline(except?: HTMLElement): void {
-  document.querySelectorAll<HTMLElement>(".card.is-previewing").forEach(stopCardPreview);
   document.querySelectorAll<HTMLElement>("[data-inline-for]").forEach((slot) => {
     if (slot === except) return;
     const id = slot.dataset.inlineFor;
@@ -852,24 +789,6 @@ document.querySelector(".filters")?.addEventListener("keydown", (event) => {
   next.focus();
 });
 
-app.addEventListener("pointerover", (event) => {
-  if (!(event instanceof PointerEvent) || event.pointerType !== "mouse") return;
-  const target = event.target;
-  if (!(target instanceof Element)) return;
-  const card = target.closest<HTMLElement>(".card");
-  if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
-  startCardPreview(card);
-});
-
-app.addEventListener("pointerout", (event) => {
-  if (!(event instanceof PointerEvent) || event.pointerType !== "mouse") return;
-  const target = event.target;
-  if (!(target instanceof Element)) return;
-  const card = target.closest<HTMLElement>(".card");
-  if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
-  stopCardPreview(card);
-});
-
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
@@ -900,10 +819,9 @@ nav?.addEventListener("click", (event) => {
 
 const header = document.querySelector(".site-header");
 const progress = document.querySelector<HTMLElement>(".scroll-progress");
+const heroImg = document.querySelector<HTMLImageElement>(".hero-figure img");
+const aboutFig = document.querySelector<HTMLElement>(".about-figure");
 const navAnchors = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links a")];
-const depthNodes = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
-const scrollPanels = [...document.querySelectorAll<HTMLElement>(".scroll-panel")];
-const pinQuery = window.matchMedia("(min-width: 900px)");
 
 function splitHeading(el: HTMLElement): void {
   if (el.dataset.split === "1") return;
@@ -925,16 +843,6 @@ function splitHeading(el: HTMLElement): void {
 
 document.querySelectorAll<HTMLElement>("h1, .sec-head h2, blockquote:not(.instagram-media)").forEach(splitHeading);
 
-function finishStatNumbers(): void {
-  document.querySelectorAll<HTMLElement>(".stat-card [data-count]").forEach((num) => {
-    const target = Number(num.dataset.count);
-    const decimals = Number(num.dataset.decimals ?? "0");
-    if (!Number.isFinite(target)) return;
-    num.dataset.counted = "1";
-    num.textContent = formatStat(target, decimals);
-  });
-}
-
 let scrollQueued = false;
 function paintScroll(): void {
   scrollQueued = false;
@@ -942,26 +850,15 @@ function paintScroll(): void {
   header?.classList.toggle("is-scrolled", y > 8);
   const max = document.documentElement.scrollHeight - window.innerHeight;
   if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-  if (document.documentElement.classList.contains("has-scroll-link")) {
-    const start = window.innerHeight * 0.94;
-    const end = window.innerHeight * 0.46;
-    const span = start - end || 1;
-    for (const panel of scrollPanels) {
-      const top = panel.getBoundingClientRect().top;
-      const enter = Math.min(1, Math.max(0, (start - top) / span));
-      panel.style.setProperty("--enter", enter.toFixed(3));
-    }
+  if (heroImg?.dataset.parallax === "1") {
+    const shift = Math.min(y, 720) * 0.08;
+    heroImg.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0) scale(1.06)`;
   }
-  if (document.documentElement.classList.contains("has-parallax")) {
-    const mid = window.innerHeight * 0.5;
-    for (const node of depthNodes) {
-      const rect = node.getBoundingClientRect();
-      if (rect.bottom < -160 || rect.top > window.innerHeight + 160) continue;
-      const depth = Number(node.dataset.depth) || 0;
-      const delta = rect.top + rect.height * 0.5 - mid;
-      const shift = Math.max(-42, Math.min(42, -delta * depth));
-      node.style.setProperty("--py", `${shift.toFixed(2)}px`);
-    }
+  if (aboutFig?.dataset.parallax === "1") {
+    const rect = aboutFig.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2 - window.innerHeight / 2;
+    const shift = Math.max(-16, Math.min(16, -mid * 0.035));
+    aboutFig.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
   }
   const mark = y + 96;
   let current = navAnchors[0];
@@ -986,8 +883,6 @@ function animateCount(el: HTMLElement): void {
   const target = Number(el.dataset.count);
   const decimals = Number(el.dataset.decimals ?? "0");
   if (!Number.isFinite(target)) return;
-  if (el.dataset.counted === "1") return;
-  el.dataset.counted = "1";
   const start = performance.now();
   const duration = 1100;
   const tick = (now: number) => {
@@ -1003,18 +898,17 @@ function animateCount(el: HTMLElement): void {
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const intro = document.querySelector<HTMLElement>("#intro");
-const figuresFrame = document.querySelector<HTMLElement>(".figures-frame");
 
 if (reduceMotion) {
   intro?.remove();
   document.documentElement.classList.add("is-ready");
-  document.querySelectorAll(".reveal, .figures-frame").forEach((el) => el.classList.add("in"));
-  finishStatNumbers();
+  document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
 } else {
   document.documentElement.classList.add("is-ready");
   window.setTimeout(() => intro?.remove(), 1600);
-  if (finePointer && pinQuery.matches) {
-    document.documentElement.classList.add("has-parallax", "has-scroll-link");
+  if (finePointer && window.matchMedia("(min-width: 900px)").matches && heroImg) {
+    heroImg.dataset.parallax = "1";
+    if (aboutFig) aboutFig.dataset.parallax = "1";
   }
   const observer = new IntersectionObserver(
     (entries) => {
@@ -1022,25 +916,12 @@ if (reduceMotion) {
         if (!entry.isIntersecting) continue;
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
-        entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-          animateCount(el);
-        });
+        entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach(animateCount);
       }
     },
     { threshold: 0.08 },
   );
   document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
-  if (figuresFrame) {
-    const frameObserver = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        figuresFrame.classList.add("in");
-        frameObserver.disconnect();
-      },
-      { threshold: 0.01 },
-    );
-    frameObserver.observe(figuresFrame);
-  }
 }
 
 if (finePointer && !reduceMotion && window.matchMedia("(min-width: 900px)").matches) {
@@ -1048,7 +929,7 @@ if (finePointer && !reduceMotion && window.matchMedia("(min-width: 900px)").matc
   dot.className = "cursor-dot";
   dot.setAttribute("aria-hidden", "true");
   document.body.appendChild(dot);
-  const hotSelector = "a, button, .card, .stat, .stat-card, .account-card, .reel-copy, .filter-btn";
+  const hotSelector = "a, button, .card, .stat, .lifetime-card, .account-card, .reel-copy, .filter-btn";
   document.addEventListener(
     "pointermove",
     (event) => {
