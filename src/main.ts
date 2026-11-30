@@ -358,8 +358,8 @@ function collabsHtml(): string {
       ? `<p class="collab-note">${collabs.noteZh ? esc(collabs.noteZh) : ""}${collabs.noteZh && collabs.noteJa ? " / " : ""}${collabs.noteJa ? `<span lang="ja">${esc(collabs.noteJa)}</span>` : ""}</p>`
       : "";
   return `<section class="section collabs reveal" id="collabs" aria-label="合作短视频">
-    <div class="wrap scroll-panel">
-      <div class="sec-head">
+    <div class="wrap">
+      <div class="sec-head scroll-panel">
         <div class="sec-label"><span class="sec-no">05</span><span class="sec-en" lang="en">Collaborations</span></div>
         <h2>${esc(collabs.title)}</h2>
         <p class="collab-sub" lang="ja">${esc(collabs.titleJa)}</p>
@@ -401,10 +401,6 @@ function mountInstagramEmbeds(): void {
   const process = () => {
     window.instgrm?.Embeds.process();
   };
-  if (window.instgrm?.Embeds) {
-    process();
-    return;
-  }
   const src = "https://www.instagram.com/embed.js";
   let script = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
   if (!script) {
@@ -413,7 +409,20 @@ function mountInstagramEmbeds(): void {
     script.src = src;
     document.body.appendChild(script);
   }
-  script.addEventListener("load", process, { once: true });
+  if (window.instgrm?.Embeds) process();
+  else script.addEventListener("load", process, { once: true });
+
+  const section = document.querySelector("#collabs");
+  if (!section) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      process();
+      observer.disconnect();
+    },
+    { threshold: 0.15 },
+  );
+  observer.observe(section);
 }
 
 type GiantFigure = {
@@ -462,6 +471,19 @@ function pageHtml(): string {
       </article>`;
     })
     .join("");
+
+  const summaryRows = giantSource
+    .map((item) => {
+      const text = formatStat(item.value, item.decimals);
+      const note = item.sales ? `<p class="summary-note">${esc(item.hint)}</p>` : "";
+      return `<div class="summary-row${item.sales ? " is-sales" : ""}">
+        <p class="summary-label">${esc(item.label)}</p>
+        <p class="summary-value">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}${esc(text)}${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
+        ${note}
+      </div>`;
+    })
+    .join("");
+  const pinSteps = giantSource.length + 1;
 
   const stats = restStats
     .map(
@@ -542,7 +564,7 @@ function pageHtml(): string {
     ${reelHtml()}
 
     <section class="section figures" id="figures">
-      <div class="figures-pin" style="--steps:${giantSource.length}">
+      <div class="figures-pin" style="--steps:${pinSteps}">
         <div class="figures-sticky">
           <div class="wrap figures-frame">
             <div class="sec-head">
@@ -550,8 +572,8 @@ function pageHtml(): string {
               <h2>这一季的数字</h2>
               <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
             </div>
-            <div class="giant-stage">${giants}</div>
-            <p class="giant-index" aria-hidden="true"><span class="giant-index-current">01</span> / ${String(giantSource.length).padStart(2, "0")}</p>
+            <div class="giant-stage">${giants}<div class="giant-summary" aria-hidden="true">${summaryRows}</div></div>
+            <p class="giant-index" aria-hidden="true"><span class="giant-index-current">01</span> / ${String(pinSteps).padStart(2, "0")}</p>
           </div>
         </div>
       </div>
@@ -915,6 +937,7 @@ const navAnchors = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links 
 const figuresPin = document.querySelector<HTMLElement>(".figures-pin");
 const figuresSticky = document.querySelector<HTMLElement>(".figures-sticky");
 const giantSlides = [...document.querySelectorAll<HTMLElement>(".giant")];
+const giantSummary = document.querySelector<HTMLElement>(".giant-summary");
 const giantIndex = document.querySelector<HTMLElement>(".giant-index-current");
 const depthNodes = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
 const scrollPanels = [...document.querySelectorAll<HTMLElement>(".scroll-panel")];
@@ -946,6 +969,11 @@ function clearGiantMotion(): void {
     slide.style.transform = "";
     slide.style.zIndex = "";
   }
+  if (giantSummary) {
+    giantSummary.style.opacity = "";
+    giantSummary.style.transform = "";
+    giantSummary.style.zIndex = "";
+  }
 }
 
 function finishGiantNumbers(): void {
@@ -972,29 +1000,33 @@ function paintScroll(): void {
     const rect = figuresPin.getBoundingClientRect();
     const stickyH = figuresSticky.offsetHeight;
     const scrollable = figuresPin.offsetHeight - stickyH;
-    const steps = giantSlides.length;
+    const steps = giantSlides.length + (giantSummary ? 1 : 0);
     const seen = rect.top < window.innerHeight;
     const progressPin = scrollable <= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / scrollable));
     const pos = seen ? progressPin * (steps - 1) : 0;
     let active = 0;
     let activeOpacity = -1;
-    giantSlides.forEach((slide, index) => {
+    const place = (el: HTMLElement, index: number) => {
       const dist = Math.abs(pos - index);
       let opacity = !seen || dist >= 0.7 ? 0 : 1 - dist / 0.7;
       if (opacity < 0.12) opacity = 0;
       const shift = (index - pos) * 380;
-      slide.style.opacity = opacity.toFixed(3);
-      slide.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
-      slide.style.zIndex = opacity > 0.45 ? "1" : "0";
+      el.style.opacity = opacity.toFixed(3);
+      el.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+      el.style.zIndex = opacity > 0.45 ? "1" : "0";
       if (opacity > activeOpacity) {
         activeOpacity = opacity;
         active = index;
       }
-      if (opacity > 0.62) {
+      return opacity;
+    };
+    giantSlides.forEach((slide, index) => {
+      if (place(slide, index) > 0.62) {
         const num = slide.querySelector<HTMLElement>("[data-count]");
         if (num && num.dataset.counted !== "1") animateCount(num);
       }
     });
+    if (giantSummary) place(giantSummary, giantSlides.length);
     if (giantIndex) giantIndex.textContent = String(active + 1).padStart(2, "0");
   }
   if (document.documentElement.classList.contains("has-scroll-link")) {
