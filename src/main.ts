@@ -186,9 +186,13 @@ function cardHtml(work: WorkItem, index: number): string {
     work.type === "video"
       ? `<button type="button" class="play-btn" data-play="${esc(work.id)}" aria-label="在卡片中播放「${esc(work.title)}」">${iconPlay()}<span>播放</span></button>`
       : "";
+  const preview =
+    work.type === "video" && isDirectVideo(work.src)
+      ? `<video class="card-preview" muted loop playsinline preload="none" data-src="${esc(withBase(work.src))}"></video>`
+      : "";
   return `<article class="card" data-span="${span}" style="--i:${index}">
     <div class="card-media ${esc(work.frame)}${ratio}">
-      <div class="media-slot" data-inline-for="${esc(work.id)}">${thumb(work)}</div>
+      <div class="media-slot" data-inline-for="${esc(work.id)}">${thumb(work)}${preview}</div>
       ${play}
       <button type="button" class="open-media" data-open="${esc(work.id)}" aria-label="查看「${esc(work.title)}」"></button>
     </div>
@@ -204,7 +208,7 @@ function reelHtml(): string {
   const films = reel.films
     .map(
       (film, index) => `<article class="reel-item" style="--i:${index}">
-        <div class="reel-stage" style="--ar: ${esc(film.ratio)}">
+        <div class="reel-stage" data-depth="${(0.045 + (index % 3) * 0.018).toFixed(3)}" style="--ar: ${esc(film.ratio)}">
           <img class="reel-poster" alt="" src="${esc(withBase(film.poster))}">
           <video muted loop playsinline preload="none" poster="${esc(withBase(film.poster))}" src="${esc(withBase(film.src))}"></video>
           <button type="button" class="reel-hit" data-open="${esc(film.id)}" aria-label="有声播放「${esc(film.titleZh)}」">${iconPlayMark()}</button>
@@ -222,7 +226,7 @@ function reelHtml(): string {
   const stageHeight =
     count <= 3 ? "clamp(340px, 42vw, 480px)" : count === 4 ? "clamp(240px, 26vw, 340px)" : "clamp(220px, 24vw, 320px)";
   return `<section class="section reel reveal" id="featured" aria-label="最近の作品">
-    <div class="wrap">
+    <div class="wrap scroll-panel">
       <div class="sec-head">
         <div class="sec-label"><span class="sec-no">02</span><span class="sec-en" lang="en">Featured Works</span></div>
         <h2 lang="ja">${esc(reel.title)}</h2>
@@ -230,7 +234,7 @@ function reelHtml(): string {
         <p class="reel-note"><span class="reel-note-swipe">左右滑动 · </span>静音预览 · 点开有声</p>
       </div>
     </div>
-    <div class="reel-scroll">
+    <div class="reel-scroll scroll-panel">
       <div class="reel-row" style="--reel-h: ${stageHeight}">${films}</div>
     </div>
     <div class="wrap">${aiNoteHtml()}</div>
@@ -354,7 +358,7 @@ function collabsHtml(): string {
       ? `<p class="collab-note">${collabs.noteZh ? esc(collabs.noteZh) : ""}${collabs.noteZh && collabs.noteJa ? " / " : ""}${collabs.noteJa ? `<span lang="ja">${esc(collabs.noteJa)}</span>` : ""}</p>`
       : "";
   return `<section class="section collabs reveal" id="collabs" aria-label="合作短视频">
-    <div class="wrap">
+    <div class="wrap scroll-panel">
       <div class="sec-head">
         <div class="sec-label"><span class="sec-no">05</span><span class="sec-en" lang="en">Collaborations</span></div>
         <h2>${esc(collabs.title)}</h2>
@@ -381,7 +385,7 @@ function accountsHtml(): string {
     )
     .join("");
   return `<section class="section accounts reveal" id="accounts" aria-label="运营过的社媒账号">
-    <div class="wrap">
+    <div class="wrap scroll-panel">
       <div class="sec-head">
         <div class="sec-label"><span class="sec-no">06</span><span class="sec-en" lang="en">Accounts</span></div>
         <h2>${esc(accounts.title)}</h2>
@@ -412,18 +416,54 @@ function mountInstagramEmbeds(): void {
   script.addEventListener("load", process, { once: true });
 }
 
+type GiantFigure = {
+  label: string;
+  value: number;
+  decimals: number;
+  unit?: string;
+  prefix?: string;
+  hint: string;
+  sales?: boolean;
+};
+
 function pageHtml(): string {
-  const lifetimeHtml = lifetime
-    .map(
-      (item, index) => `<article class="lifetime-card${item.prefix ? " is-sales" : ""}" style="--i:${index}">
-        <p class="lifetime-label">${esc(item.label)} <span lang="ja">/ ${esc(item.labelJa)}</span></p>
-        <p class="lifetime-value">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}<span class="num" data-count="${item.value}" data-decimals="0">${esc(item.text)}</span>${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
-        <p class="lifetime-note">含所有任职公司 / 全在籍企業の合計</p>
-      </article>`,
-    )
+  const byLabel = (prefix: string) => highlights.find((item) => item.label.startsWith(prefix));
+  const creators = byLabel("合作达人");
+  const plays = byLabel("累计播放");
+  const delivered = byLabel("交付视频");
+  const giantSource: GiantFigure[] = [
+    ...(creators ? [creators] : []),
+    ...(delivered ? [delivered] : []),
+    ...(plays ? [plays] : []),
+    ...lifetime.map((item) => ({
+      label: `${item.label} / ${item.labelJa}`,
+      value: item.value,
+      decimals: 0,
+      unit: "unit" in item ? item.unit : undefined,
+      prefix: "prefix" in item ? item.prefix : undefined,
+      hint: "含所有任职公司 / 全在籍企業の合計",
+      sales: Boolean("prefix" in item && item.prefix),
+    })),
+  ];
+  const pinnedLabels = new Set(
+    [creators?.label, plays?.label, delivered?.label].filter((label): label is string => Boolean(label)),
+  );
+  const restStats = highlights.filter((item) => !pinnedLabels.has(item.label));
+
+  const giants = giantSource
+    .map((item, index) => {
+      const text = formatStat(item.value, item.decimals);
+      return `<article class="giant${item.sales ? " is-sales" : ""}" style="--i:${index}">
+        <p class="giant-num">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}<span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(text)}</span>${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
+        <div class="giant-meta">
+          <p class="giant-label">${esc(item.label)}</p>
+          <p class="giant-hint">${esc(item.hint)}</p>
+        </div>
+      </article>`;
+    })
     .join("");
 
-  const stats = highlights
+  const stats = restStats
     .map(
       (item, index) => `<article class="stat" style="--i:${index}">
         <p class="stat-label">${esc(item.label)}</p>
@@ -483,7 +523,7 @@ function pageHtml(): string {
     <section class="hero" id="top">
       <div class="hero-left">
         <p class="vert" lang="ja">協業<span lang="en">COLLABORATION</span></p>
-        <div class="hero-copy">
+          <div class="hero-copy" data-depth="0.03">
           <p class="issue"><span>01</span> ${esc(site.issue)}</p>
           <h1>${esc(site.name)}</h1>
           <p class="hero-en" lang="en">${esc(site.nameEn)}</p>
@@ -494,22 +534,29 @@ function pageHtml(): string {
         </div>
       </div>
       <figure class="hero-figure">
-        <img src="${esc(hero.image)}" alt="${esc(hero.alt)}" data-seed="hero" fetchpriority="high" decoding="async">
-        <figcaption><span>Cover · 示例图片</span><span>${esc(site.locationNote)}</span></figcaption>
+        <img src="${esc(hero.image)}" alt="${esc(hero.alt)}" data-seed="hero" data-depth="0.12" fetchpriority="high" decoding="async">
+        <figcaption data-depth="-0.05"><span>Cover · 示例图片</span><span>${esc(site.locationNote)}</span></figcaption>
       </figure>
     </section>
 
     ${reelHtml()}
 
-    <section class="section figures reveal" id="figures">
-      <div class="wrap">
-        <div class="sec-head">
-          <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
-          <h2>这一季的数字</h2>
-          <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
+    <section class="section figures" id="figures">
+      <div class="figures-pin" style="--steps:${giantSource.length}">
+        <div class="figures-sticky">
+          <div class="wrap figures-frame">
+            <div class="sec-head">
+              <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
+              <h2>这一季的数字</h2>
+              <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
+            </div>
+            <div class="giant-stage">${giants}</div>
+            <p class="giant-index" aria-hidden="true"><span class="giant-index-current">01</span> / ${String(giantSource.length).padStart(2, "0")}</p>
+          </div>
         </div>
-        <div class="stat-grid">${stats}</div>
-        <div class="lifetime">${lifetimeHtml}</div>
+      </div>
+      <div class="wrap figures-rest reveal scroll-panel">
+        ${stats ? `<div class="stat-grid">${stats}</div>` : ""}
         <div class="chart-layout">
           ${seriesHtml()}
           ${marketsHtml()}
@@ -519,7 +566,7 @@ function pageHtml(): string {
     </section>
 
     <section class="section works reveal" id="works">
-      <div class="wrap">
+      <div class="wrap scroll-panel">
         <div class="sec-head">
           <div class="sec-label"><span class="sec-no">04</span><span class="sec-en" lang="en">Selected Works</span></div>
           <h2>作品</h2>
@@ -538,12 +585,12 @@ function pageHtml(): string {
     ${accountsHtml()}
 
     <section class="section about reveal" id="about">
-      <div class="wrap about-grid">
+      <div class="wrap about-grid scroll-panel">
         <div>
           <div class="sec-label"><span class="sec-no">07</span><span class="sec-en" lang="en">Profile</span></div>
           <blockquote>${esc(about.quote)}</blockquote>
           <figure class="about-figure">
-            <img src="${esc(about.image)}" alt="${esc(about.imageAlt)}" data-seed="about" loading="lazy" decoding="async">
+            <img src="${esc(about.image)}" alt="${esc(about.imageAlt)}" data-seed="about" data-depth="0.07" loading="lazy" decoding="async">
             <figcaption>示例配图，并非本人肖像</figcaption>
           </figure>
         </div>
@@ -556,7 +603,7 @@ function pageHtml(): string {
     </section>
 
     <section class="section contact reveal" id="contact">
-      <div class="wrap">
+      <div class="wrap scroll-panel">
         <div class="sec-label"><span class="sec-no">08</span><span class="sec-en" lang="en">Contact</span></div>
         <h2>${esc(contact.title)}</h2>
         <div class="contact-list">${links}</div>
@@ -595,7 +642,34 @@ function renderGrid(): void {
   countEl!.textContent = `${label} · ${visible.length} 件`;
 }
 
+function stopCardPreview(card: HTMLElement): void {
+  card.classList.remove("is-previewing");
+  const video = card.querySelector<HTMLVideoElement>("video.card-preview");
+  if (!video) return;
+  video.pause();
+  if (video.readyState > 0) video.currentTime = 0;
+}
+
+function startCardPreview(card: HTMLElement): void {
+  if (reduceMotion || !finePointer || dialog!.open || card.classList.contains("is-playing")) return;
+  const video = card.querySelector<HTMLVideoElement>("video.card-preview");
+  if (!video) return;
+  document.querySelectorAll<HTMLElement>(".card.is-previewing").forEach((other) => {
+    if (other !== card) stopCardPreview(other);
+  });
+  if (!video.getAttribute("src")) {
+    const src = video.dataset.src;
+    if (!src) return;
+    video.src = src;
+  }
+  video.muted = true;
+  video.loop = true;
+  card.classList.add("is-previewing");
+  void video.play().catch(() => card.classList.remove("is-previewing"));
+}
+
 function resetInline(except?: HTMLElement): void {
+  document.querySelectorAll<HTMLElement>(".card.is-previewing").forEach(stopCardPreview);
   document.querySelectorAll<HTMLElement>("[data-inline-for]").forEach((slot) => {
     if (slot === except) return;
     const id = slot.dataset.inlineFor;
@@ -789,6 +863,24 @@ document.querySelector(".filters")?.addEventListener("keydown", (event) => {
   next.focus();
 });
 
+app.addEventListener("pointerover", (event) => {
+  if (!(event instanceof PointerEvent) || event.pointerType !== "mouse") return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const card = target.closest<HTMLElement>(".card");
+  if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
+  startCardPreview(card);
+});
+
+app.addEventListener("pointerout", (event) => {
+  if (!(event instanceof PointerEvent) || event.pointerType !== "mouse") return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const card = target.closest<HTMLElement>(".card");
+  if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
+  stopCardPreview(card);
+});
+
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
@@ -819,9 +911,14 @@ nav?.addEventListener("click", (event) => {
 
 const header = document.querySelector(".site-header");
 const progress = document.querySelector<HTMLElement>(".scroll-progress");
-const heroImg = document.querySelector<HTMLImageElement>(".hero-figure img");
-const aboutFig = document.querySelector<HTMLElement>(".about-figure");
 const navAnchors = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links a")];
+const figuresPin = document.querySelector<HTMLElement>(".figures-pin");
+const figuresSticky = document.querySelector<HTMLElement>(".figures-sticky");
+const giantSlides = [...document.querySelectorAll<HTMLElement>(".giant")];
+const giantIndex = document.querySelector<HTMLElement>(".giant-index-current");
+const depthNodes = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
+const scrollPanels = [...document.querySelectorAll<HTMLElement>(".scroll-panel")];
+const pinQuery = window.matchMedia("(min-width: 900px)");
 
 function splitHeading(el: HTMLElement): void {
   if (el.dataset.split === "1") return;
@@ -843,6 +940,26 @@ function splitHeading(el: HTMLElement): void {
 
 document.querySelectorAll<HTMLElement>("h1, .sec-head h2, blockquote:not(.instagram-media)").forEach(splitHeading);
 
+function clearGiantMotion(): void {
+  for (const slide of giantSlides) {
+    slide.style.opacity = "";
+    slide.style.transform = "";
+    slide.style.zIndex = "";
+  }
+}
+
+function finishGiantNumbers(): void {
+  for (const slide of giantSlides) {
+    const num = slide.querySelector<HTMLElement>("[data-count]");
+    if (!num) continue;
+    const target = Number(num.dataset.count);
+    const decimals = Number(num.dataset.decimals ?? "0");
+    if (!Number.isFinite(target)) continue;
+    num.dataset.counted = "1";
+    num.textContent = formatStat(target, decimals);
+  }
+}
+
 let scrollQueued = false;
 function paintScroll(): void {
   scrollQueued = false;
@@ -850,15 +967,56 @@ function paintScroll(): void {
   header?.classList.toggle("is-scrolled", y > 8);
   const max = document.documentElement.scrollHeight - window.innerHeight;
   if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-  if (heroImg?.dataset.parallax === "1") {
-    const shift = Math.min(y, 720) * 0.08;
-    heroImg.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0) scale(1.06)`;
+  const pinOn = document.documentElement.classList.contains("is-pin-figures");
+  if (pinOn && figuresPin && figuresSticky && giantSlides.length) {
+    const rect = figuresPin.getBoundingClientRect();
+    const stickyH = figuresSticky.offsetHeight;
+    const scrollable = figuresPin.offsetHeight - stickyH;
+    const steps = giantSlides.length;
+    const seen = rect.top < window.innerHeight;
+    const progressPin = scrollable <= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / scrollable));
+    const pos = seen ? progressPin * (steps - 1) : 0;
+    let active = 0;
+    let activeOpacity = -1;
+    giantSlides.forEach((slide, index) => {
+      const dist = Math.abs(pos - index);
+      let opacity = !seen || dist >= 0.7 ? 0 : 1 - dist / 0.7;
+      if (opacity < 0.12) opacity = 0;
+      const shift = (index - pos) * 380;
+      slide.style.opacity = opacity.toFixed(3);
+      slide.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+      slide.style.zIndex = opacity > 0.45 ? "1" : "0";
+      if (opacity > activeOpacity) {
+        activeOpacity = opacity;
+        active = index;
+      }
+      if (opacity > 0.62) {
+        const num = slide.querySelector<HTMLElement>("[data-count]");
+        if (num && num.dataset.counted !== "1") animateCount(num);
+      }
+    });
+    if (giantIndex) giantIndex.textContent = String(active + 1).padStart(2, "0");
   }
-  if (aboutFig?.dataset.parallax === "1") {
-    const rect = aboutFig.getBoundingClientRect();
-    const mid = rect.top + rect.height / 2 - window.innerHeight / 2;
-    const shift = Math.max(-16, Math.min(16, -mid * 0.035));
-    aboutFig.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+  if (document.documentElement.classList.contains("has-scroll-link")) {
+    const start = window.innerHeight * 0.94;
+    const end = window.innerHeight * 0.46;
+    const span = start - end || 1;
+    for (const panel of scrollPanels) {
+      const top = panel.getBoundingClientRect().top;
+      const enter = Math.min(1, Math.max(0, (start - top) / span));
+      panel.style.setProperty("--enter", enter.toFixed(3));
+    }
+  }
+  if (document.documentElement.classList.contains("has-parallax")) {
+    const mid = window.innerHeight * 0.5;
+    for (const node of depthNodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom < -160 || rect.top > window.innerHeight + 160) continue;
+      const depth = Number(node.dataset.depth) || 0;
+      const delta = rect.top + rect.height * 0.5 - mid;
+      const shift = Math.max(-42, Math.min(42, -delta * depth));
+      node.style.setProperty("--py", `${shift.toFixed(2)}px`);
+    }
   }
   const mark = y + 96;
   let current = navAnchors[0];
@@ -883,6 +1041,8 @@ function animateCount(el: HTMLElement): void {
   const target = Number(el.dataset.count);
   const decimals = Number(el.dataset.decimals ?? "0");
   if (!Number.isFinite(target)) return;
+  if (el.dataset.counted === "1") return;
+  el.dataset.counted = "1";
   const start = performance.now();
   const duration = 1100;
   const tick = (now: number) => {
@@ -898,17 +1058,33 @@ function animateCount(el: HTMLElement): void {
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const intro = document.querySelector<HTMLElement>("#intro");
+const figuresFrame = document.querySelector<HTMLElement>(".figures-frame");
+
+function syncPinMode(): void {
+  const on = !reduceMotion && pinQuery.matches && giantSlides.length > 1;
+  document.documentElement.classList.toggle("is-pin-figures", on);
+  if (!on) {
+    clearGiantMotion();
+    finishGiantNumbers();
+  }
+}
+
+syncPinMode();
+pinQuery.addEventListener("change", () => {
+  syncPinMode();
+  paintScroll();
+});
 
 if (reduceMotion) {
   intro?.remove();
   document.documentElement.classList.add("is-ready");
-  document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+  document.querySelectorAll(".reveal, .figures-frame").forEach((el) => el.classList.add("in"));
+  finishGiantNumbers();
 } else {
   document.documentElement.classList.add("is-ready");
   window.setTimeout(() => intro?.remove(), 1600);
-  if (finePointer && window.matchMedia("(min-width: 900px)").matches && heroImg) {
-    heroImg.dataset.parallax = "1";
-    if (aboutFig) aboutFig.dataset.parallax = "1";
+  if (finePointer && pinQuery.matches) {
+    document.documentElement.classList.add("has-parallax", "has-scroll-link");
   }
   const observer = new IntersectionObserver(
     (entries) => {
@@ -916,12 +1092,27 @@ if (reduceMotion) {
         if (!entry.isIntersecting) continue;
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
-        entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach(animateCount);
+        const pinOn = document.documentElement.classList.contains("is-pin-figures");
+        entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
+          if (pinOn && el.closest(".giant")) return;
+          animateCount(el);
+        });
       }
     },
     { threshold: 0.08 },
   );
   document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+  if (figuresFrame) {
+    const frameObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        figuresFrame.classList.add("in");
+        frameObserver.disconnect();
+      },
+      { threshold: 0.01 },
+    );
+    frameObserver.observe(figuresFrame);
+  }
 }
 
 if (finePointer && !reduceMotion && window.matchMedia("(min-width: 900px)").matches) {
@@ -929,7 +1120,7 @@ if (finePointer && !reduceMotion && window.matchMedia("(min-width: 900px)").matc
   dot.className = "cursor-dot";
   dot.setAttribute("aria-hidden", "true");
   document.body.appendChild(dot);
-  const hotSelector = "a, button, .card, .stat, .lifetime-card, .account-card, .reel-copy, .filter-btn";
+  const hotSelector = "a, button, .card, .stat, .giant, .account-card, .reel-copy, .filter-btn";
   document.addEventListener(
     "pointermove",
     (event) => {
