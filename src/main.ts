@@ -489,7 +489,7 @@ function pageHtml(): string {
           ${site.nameJa !== site.name ? `<p class="hero-ja" lang="ja">${esc(site.nameJa)}</p>` : ""}
           <p class="tagline">${esc(site.tagline)}</p>
           <p class="tagline-ja" lang="ja">${esc(site.taglineJa)}</p>
-          <p class="role">${esc(site.role)}</p>
+          <p class="role">${site.role.map((line) => esc(line)).join("<br>")}</p>
         </div>
       </div>
       <figure class="hero-figure">

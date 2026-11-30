@@ -88,7 +88,7 @@ export const site = {
   name: "田中",
   nameEn: "Tanaka",
   nameJa: "田中",
-  role: "InnAIO Japan · 海外达人合作",
+  role: ["InnAIO Japan · 日本市场营销", "UnifyDrive Japan · 日本社媒运营"],
   tagline: "把品牌故事，交给对的人讲。",
   taglineJa: "ふさわしい声に、物語を。",
   issue: "2026 秋冬",
