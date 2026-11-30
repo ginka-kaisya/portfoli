@@ -807,11 +807,13 @@ h2 {
 .collab-card {
   min-width: 0;
   opacity: 0;
+  transform: translateY(14px);
 }
 
 .reveal.in .collab-card {
   opacity: 1;
-  transition: opacity 0.7s ease, background-color 0.35s ease;
+  transform: none;
+  transition: opacity 0.7s ease, transform 0.75s ease;
   transition-delay: calc(var(--i) * 60ms);
 }
 
@@ -1067,7 +1069,7 @@ h2 {
     box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--sage);
   }
 
-  .reveal.in .collab-card:hover { background-color: rgba(255, 255, 255, 0.4); }
+  .reveal.in .collab-card:hover { transform: translateY(-4px); }
 
   .play-btn svg,
   .text-btn::after,
