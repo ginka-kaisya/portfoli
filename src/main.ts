@@ -126,9 +126,8 @@ function isTall(work: WorkItem): boolean {
 }
 
 function kickerBits(work: WorkItem): string {
-  const example = work.example === false ? "" : `<span>示例</span> · `;
   const duration = work.duration ? ` · ${esc(work.duration)}` : "";
-  return `${example}${esc(work.category)}${duration} · <time datetime="${esc(work.date)}">${esc(formatDate(work.date))}</time>`;
+  return `${esc(work.category)}${duration} · <time datetime="${esc(work.date)}">${esc(formatDate(work.date))}</time>`;
 }
 
 function iconClose(): string {
@@ -296,7 +295,7 @@ function featureHtml(): string {
   const line = metricLine(featured.metrics);
   return `<section class="feature" aria-label="本月放映">
     <div class="feature-copy">
-      <p class="kicker">本月放映 · 示例 · 可内嵌播放</p>
+      <p class="kicker">本月放映 · 可内嵌播放</p>
       <h3>${esc(featured.title)}</h3>
       <p>${esc(featured.description)}</p>
       ${line ? `<p class="card-metrics">${esc(line)}</p>` : ""}
@@ -323,7 +322,7 @@ function embedPermalink(url: string): string {
 
 function collabCard(item: CollabReel, index: number): string {
   const permalink = embedPermalink(item.url);
-  const badge = item.sample === false ? "" : `<p class="collab-badge">示例 / サンプル</p>`;
+  const badge = "";
   const plays = item.plays?.trim()
     ? `<p class="collab-plays">播放 / plays · ${esc(item.plays.trim())}</p>`
     : "";
@@ -495,7 +494,7 @@ function pageHtml(): string {
       </div>
       <figure class="hero-figure">
         <img src="${esc(hero.image)}" alt="${esc(hero.alt)}" data-seed="hero" fetchpriority="high" decoding="async">
-        <figcaption><span>Cover · 示例图片</span><span>${esc(site.locationNote)}</span></figcaption>
+        <figcaption><span>Cover</span><span>${esc(site.locationNote)}</span></figcaption>
       </figure>
     </section>
 
@@ -506,7 +505,7 @@ function pageHtml(): string {
         <div class="sec-head">
           <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
           <h2>这一季的数字</h2>
-          <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
+          <p class="lede">合作达人、播放、互动、市场和交付视频。<span lang="ja">クリエイター、再生、反応、市場、納品動画。</span></p>
         </div>
         <div class="stat-grid">${stats}</div>
         <div class="lifetime">${lifetimeHtml}</div>
@@ -514,7 +513,6 @@ function pageHtml(): string {
           ${seriesHtml()}
           ${marketsHtml()}
         </div>
-        <p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p>
       </div>
     </section>
 
@@ -523,7 +521,7 @@ function pageHtml(): string {
         <div class="sec-head">
           <div class="sec-label"><span class="sec-no">04</span><span class="sec-en" lang="en">Selected Works</span></div>
           <h2>作品</h2>
-          <p class="lede">图片点开看大图，影片可以在卡片里播放，也可以在弹层里看。分类来自数据文件。</p>
+          <p class="lede">图片点开看大图，影片可以在卡片里播放，也可以在弹层里看。<span lang="ja">画像は拡大、映像はカードかポップアップで再生。</span></p>
         </div>
         <div class="filters" role="tablist" aria-label="作品分类">${chips}</div>
         <p class="works-count" id="works-count" aria-live="polite"></p>
@@ -544,7 +542,7 @@ function pageHtml(): string {
           <blockquote>${esc(about.quote)}</blockquote>
           <figure class="about-figure">
             <img src="${esc(about.image)}" alt="${esc(about.imageAlt)}" data-seed="about" loading="lazy" decoding="async">
-            <figcaption>示例配图，并非本人肖像</figcaption>
+            <figcaption>并非本人肖像 <span lang="ja">/ 本人の肖像ではありません</span></figcaption>
           </figure>
         </div>
         <div class="about-copy">
@@ -566,7 +564,7 @@ function pageHtml(): string {
   <footer class="site-footer">
     <div class="wrap footer-row">
       <p>© ${esc(site.updated.slice(0, 4))} ${esc(site.name)}</p>
-      <p>图片 Unsplash · 短片为 InnAIO 战役成片 · 数据为示例</p>
+      <p>图片 Unsplash · 短片为 InnAIO 战役成片</p>
     </div>
   </footer>
   <dialog class="lightbox" id="lightbox" aria-labelledby="lb-title"></dialog>`;
