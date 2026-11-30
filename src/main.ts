@@ -450,29 +450,21 @@ function pageHtml(): string {
     return `${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}${num}${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}`;
   };
 
-  const statCards = cards
-    .map(
-      (item) => `<article class="stat-card${item.accent ? " is-accent" : ""}${item.sales ? " is-sales" : ""}">
+  const cardHtml = (item: StatCard) => `<article class="stat-card${item.accent ? " is-accent" : ""}${item.sales ? " is-sales" : ""}">
         ${iconSvg(item.icon)}
         <p class="stat-card-label">${esc(item.label)}</p>
         <p class="stat-card-value">${numberHtml(item, true)}</p>
         <p class="stat-card-hint">${esc(item.hint)}</p>
         ${item.spark ? sparklineHtml() : ""}
-      </article>`,
-    )
-    .join("");
-
-  const overview = cards
-    .map(
-      (item) => `<li><span>${esc(item.label)}</span><strong>${item.prefix ? `${esc(item.prefix)}` : ""}${esc(formatStat(item.value, item.decimals))}${item.unit ? ` ${esc(item.unit)}` : ""}</strong></li>`,
-    )
-    .join("");
+      </article>`;
+  const historyCards = cards.filter((item) => item.accent).map(cardHtml).join("");
+  const seasonCards = cards.filter((item) => !item.accent).map(cardHtml).join("");
 
   const stats = restStats
     .map(
       (item, index) => `<article class="stat" style="--i:${index}">
         <p class="stat-label">${esc(item.label)}</p>
-        <p class="stat-value"><span class="num">${esc(formatStat(item.value, item.decimals))}</span><span class="unit">${esc(item.unit)}</span></p>
+        <p class="stat-value"><span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(formatStat(item.value, item.decimals))}</span><span class="unit">${esc(item.unit)}</span></p>
         <p class="stat-hint">${esc(item.hint)}</p>
       </article>`,
     )
@@ -546,28 +538,20 @@ function pageHtml(): string {
 
     ${reelHtml()}
 
-    <section class="section figures" id="figures">
-      <div class="stat-pin">
-        <div class="stat-sticky">
-          <div class="wrap figures-frame">
-            <div class="sec-head">
-              <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
-              <h2>这一季的数字</h2>
-              <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
-            </div>
-            <div class="stat-viewport">
-              <div class="stat-row">
-                ${statCards}
-                <article class="stat-card stat-overview">
-                  <p class="stat-card-label">一览</p>
-                  <ul>${overview}</ul>
-                </article>
-              </div>
-            </div>
-          </div>
+    <section class="section figures reveal" id="figures">
+      <div class="wrap figures-frame">
+        <div class="sec-head">
+          <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
+          <h2>这一季的数字</h2>
+          <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
         </div>
+        <div class="dash">
+          <div class="dash-history">${historyCards}</div>
+          <div class="dash-season">${seasonCards}</div>
+          ${stats ? `<div class="stat-grid">${stats}</div>` : ""}
+        </div>
+        <p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p>
       </div>
-      ${stats ? `<div class="wrap figures-quiet"><div class="stat-grid">${stats}</div><p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p></div>` : ""}
     </section>
 
     <section class="section works reveal" id="works">
@@ -917,10 +901,6 @@ nav?.addEventListener("click", (event) => {
 const header = document.querySelector(".site-header");
 const progress = document.querySelector<HTMLElement>(".scroll-progress");
 const navAnchors = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links a")];
-const statPin = document.querySelector<HTMLElement>(".stat-pin");
-const statSticky = document.querySelector<HTMLElement>(".stat-sticky");
-const statRow = document.querySelector<HTMLElement>(".stat-row");
-const statViewport = document.querySelector<HTMLElement>(".stat-viewport");
 const depthNodes = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
 const scrollPanels = [...document.querySelectorAll<HTMLElement>(".scroll-panel")];
 const pinQuery = window.matchMedia("(min-width: 900px)");
@@ -945,10 +925,6 @@ function splitHeading(el: HTMLElement): void {
 
 document.querySelectorAll<HTMLElement>("h1, .sec-head h2, blockquote:not(.instagram-media)").forEach(splitHeading);
 
-function clearStatMotion(): void {
-  if (statRow) statRow.style.transform = "";
-}
-
 function finishStatNumbers(): void {
   document.querySelectorAll<HTMLElement>(".stat-card [data-count]").forEach((num) => {
     const target = Number(num.dataset.count);
@@ -966,21 +942,6 @@ function paintScroll(): void {
   header?.classList.toggle("is-scrolled", y > 8);
   const max = document.documentElement.scrollHeight - window.innerHeight;
   if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-  const pinOn = document.documentElement.classList.contains("is-pin-stats");
-  if (pinOn && statPin && statSticky && statRow && statViewport) {
-    const rect = statPin.getBoundingClientRect();
-    const scrollable = statPin.offsetHeight - statSticky.offsetHeight;
-    const progressPin = scrollable <= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / scrollable));
-    const maxShift = Math.max(0, statRow.scrollWidth - statViewport.clientWidth);
-    statRow.style.transform = `translate3d(${(-maxShift * progressPin).toFixed(1)}px, 0, 0)`;
-    const view = statViewport.getBoundingClientRect();
-    statRow.querySelectorAll<HTMLElement>("[data-count]").forEach((num) => {
-      const card = num.closest(".stat-card");
-      if (!card) return;
-      const box = card.getBoundingClientRect();
-      if (box.left < view.right - 24 && box.right > view.left + 24) animateCount(num);
-    });
-  }
   if (document.documentElement.classList.contains("has-scroll-link")) {
     const start = window.innerHeight * 0.94;
     const end = window.innerHeight * 0.46;
@@ -1044,21 +1005,6 @@ const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matc
 const intro = document.querySelector<HTMLElement>("#intro");
 const figuresFrame = document.querySelector<HTMLElement>(".figures-frame");
 
-function syncPinMode(): void {
-  const on = !reduceMotion && finePointer && pinQuery.matches && Boolean(statRow);
-  document.documentElement.classList.toggle("is-pin-stats", on);
-  if (!on) {
-    clearStatMotion();
-    finishStatNumbers();
-  }
-}
-
-syncPinMode();
-pinQuery.addEventListener("change", () => {
-  syncPinMode();
-  paintScroll();
-});
-
 if (reduceMotion) {
   intro?.remove();
   document.documentElement.classList.add("is-ready");
@@ -1077,7 +1023,6 @@ if (reduceMotion) {
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
         entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-          if (el.closest(".stat-card")) return;
           animateCount(el);
         });
       }
