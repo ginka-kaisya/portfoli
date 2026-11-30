@@ -6,7 +6,6 @@ import {
   highlights,
   impressionSeries,
   lifetime,
-  markets,
   reel,
   site,
   works,
@@ -245,54 +244,32 @@ function aiNoteHtml(): string {
   return `<p class="ai-note"><span>作品均由 AI 生成或辅助创作</span><span lang="ja">作品はすべてAIによる生成、またはAIを活用して制作しています。</span></p>`;
 }
 
-function seriesHtml(): string {
-  const max = Math.max(...impressionSeries.points.map((point) => point.value), 1);
-  const bars = impressionSeries.points
-    .map((point, index) => {
-      const height = Math.max(8, Math.round((point.value / max) * 100));
-      const last = index === impressionSeries.points.length - 1 ? " is-last" : "";
-      return `<div class="vcol">
-        <span class="vval">${esc(String(point.value))}</span>
-        <div class="vtrack"><div class="vbar${last}" style="--h:${height}%;--i:${index}"></div></div>
-        <span class="vlab">${esc(point.label)}</span>
-      </div>`;
-    })
-    .join("");
-  const rows = impressionSeries.points
-    .map((point) => `<tr><td>${esc(point.label)}</td><td>${esc(String(point.value))} ${esc(impressionSeries.unit)}</td></tr>`)
-    .join("");
-  return `<figure class="chart">
-    <figcaption>
-      <span class="chart-title">${esc(impressionSeries.title)}</span>
-      <span class="chart-note">${esc(impressionSeries.note)}</span>
-    </figcaption>
-    <div class="vbars" role="img" aria-label="${esc(impressionSeries.title)}">${bars}</div>
-    <table class="sr-only"><caption>${esc(impressionSeries.title)}</caption><tbody>${rows}</tbody></table>
-  </figure>`;
+function iconSvg(kind: "people" | "film" | "play" | "order" | "yen"): string {
+  const paths: Record<typeof kind, string> = {
+    people: `<circle cx="9" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="15.5" cy="9" r="1.7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 17.2c.6-2.4 2.4-3.6 4.2-3.6s3.6 1.2 4.2 3.6M13 16.2c.4-1.5 1.5-2.3 2.8-2.3 1.2 0 2.2.7 2.6 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+    film: `<rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 9.5v5l4.2-2.5z" fill="currentColor"/>`,
+    play: `<path d="M4 16.5 8 8l4 5 3-3 5 6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`,
+    order: `<rect x="6" y="4" width="12" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 9h6M9 12.5h6M9 16h3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+    yen: `<circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 8.5 12 12.2 15 8.5M9.2 12.2h5.6M9.2 14.6h5.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>`,
+  };
+  return `<svg class="stat-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${paths[kind]}</svg>`;
 }
 
-function marketsHtml(): string {
-  const max = Math.max(...markets.items.map((item) => item.value), 1);
-  const rows = markets.items
-    .map((item, index) => {
-      const width = Math.max(6, Math.round((item.value / max) * 100));
-      return `<div class="hbar" style="--i:${index}">
-        <div class="hbar-top"><span>${esc(item.label)}</span><span>${esc(String(item.value))}${esc(markets.suffix)}</span></div>
-        <div class="htrack"><div class="hfill" style="--w:${width}%"></div></div>
-      </div>`;
+function sparklineHtml(): string {
+  const values = impressionSeries.points.map((point) => point.value);
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const width = 128;
+  const height = 36;
+  const points = values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * width;
+      const y = height - 3 - ((value - min) / (max - min || 1)) * (height - 8);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
-    .join("");
-  const table = markets.items
-    .map((item) => `<tr><td>${esc(item.label)}</td><td>${esc(String(item.value))}${esc(markets.suffix)}</td></tr>`)
-    .join("");
-  return `<figure class="markets">
-    <figcaption>
-      <span class="chart-title">${esc(markets.title)}</span>
-      <span class="chart-note">${esc(markets.note)}</span>
-    </figcaption>
-    <div class="hlist">${rows}</div>
-    <table class="sr-only"><caption>${esc(markets.title)}</caption><tbody>${table}</tbody></table>
-  </figure>`;
+    .join(" ");
+  const note = `${impressionSeries.points[0]?.label ?? ""}–${impressionSeries.points.at(-1)?.label ?? ""} · ${values.join(" / ")} ${impressionSeries.unit}`;
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" /></svg><p class="spark-note">${esc(note)}</p>`;
 }
 
 function featureHtml(): string {
@@ -425,13 +402,16 @@ function mountInstagramEmbeds(): void {
   observer.observe(section);
 }
 
-type GiantFigure = {
+type StatCard = {
   label: string;
   value: number;
   decimals: number;
   unit?: string;
   prefix?: string;
   hint: string;
+  icon: "people" | "film" | "play" | "order" | "yen";
+  accent?: boolean;
+  spark?: boolean;
   sales?: boolean;
 };
 
@@ -440,17 +420,20 @@ function pageHtml(): string {
   const creators = byLabel("合作达人");
   const plays = byLabel("累计播放");
   const delivered = byLabel("交付视频");
-  const giantSource: GiantFigure[] = [
-    ...(creators ? [creators] : []),
-    ...(delivered ? [delivered] : []),
-    ...(plays ? [plays] : []),
+  const historyCaption = "含所有任职公司 / 全在籍企業の合計";
+  const cards: StatCard[] = [
+    ...(creators ? [{ ...creators, icon: "people" as const }] : []),
+    ...(delivered ? [{ ...delivered, icon: "film" as const }] : []),
+    ...(plays ? [{ ...plays, icon: "play" as const, spark: true }] : []),
     ...lifetime.map((item) => ({
       label: `${item.label} / ${item.labelJa}`,
       value: item.value,
       decimals: 0,
       unit: "unit" in item ? item.unit : undefined,
       prefix: "prefix" in item ? item.prefix : undefined,
-      hint: "含所有任职公司 / 全在籍企業の合計",
+      hint: historyCaption,
+      icon: ("prefix" in item && item.prefix ? "yen" : "order") as "yen" | "order",
+      accent: true,
       sales: Boolean("prefix" in item && item.prefix),
     })),
   ];
@@ -459,37 +442,37 @@ function pageHtml(): string {
   );
   const restStats = highlights.filter((item) => !pinnedLabels.has(item.label));
 
-  const giants = giantSource
-    .map((item, index) => {
-      const text = formatStat(item.value, item.decimals);
-      return `<article class="giant${item.sales ? " is-sales" : ""}" style="--i:${index}">
-        <p class="giant-num">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}<span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(text)}</span>${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
-        <div class="giant-meta">
-          <p class="giant-label">${esc(item.label)}</p>
-          <p class="giant-hint">${esc(item.hint)}</p>
-        </div>
-      </article>`;
-    })
+  const numberHtml = (item: { value: number; decimals: number; unit?: string; prefix?: string }, count: boolean) => {
+    const text = formatStat(item.value, item.decimals);
+    const num = count
+      ? `<span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(text)}</span>`
+      : `<span class="num">${esc(text)}</span>`;
+    return `${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}${num}${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}`;
+  };
+
+  const statCards = cards
+    .map(
+      (item) => `<article class="stat-card${item.accent ? " is-accent" : ""}${item.sales ? " is-sales" : ""}">
+        ${iconSvg(item.icon)}
+        <p class="stat-card-label">${esc(item.label)}</p>
+        <p class="stat-card-value">${numberHtml(item, true)}</p>
+        <p class="stat-card-hint">${esc(item.hint)}</p>
+        ${item.spark ? sparklineHtml() : ""}
+      </article>`,
+    )
     .join("");
 
-  const summaryRows = giantSource
-    .map((item) => {
-      const text = formatStat(item.value, item.decimals);
-      const note = item.sales ? `<p class="summary-note">${esc(item.hint)}</p>` : "";
-      return `<div class="summary-row${item.sales ? " is-sales" : ""}">
-        <p class="summary-label">${esc(item.label)}</p>
-        <p class="summary-value">${item.prefix ? `<span class="yen">${esc(item.prefix)}</span>` : ""}${esc(text)}${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ""}</p>
-        ${note}
-      </div>`;
-    })
+  const overview = cards
+    .map(
+      (item) => `<li><span>${esc(item.label)}</span><strong>${item.prefix ? `${esc(item.prefix)}` : ""}${esc(formatStat(item.value, item.decimals))}${item.unit ? ` ${esc(item.unit)}` : ""}</strong></li>`,
+    )
     .join("");
-  const pinSteps = giantSource.length + 1;
 
   const stats = restStats
     .map(
       (item, index) => `<article class="stat" style="--i:${index}">
         <p class="stat-label">${esc(item.label)}</p>
-        <p class="stat-value"><span class="num" data-count="${item.value}" data-decimals="${item.decimals}">${esc(formatStat(item.value, item.decimals))}</span><span class="unit">${esc(item.unit)}</span></p>
+        <p class="stat-value"><span class="num">${esc(formatStat(item.value, item.decimals))}</span><span class="unit">${esc(item.unit)}</span></p>
         <p class="stat-hint">${esc(item.hint)}</p>
       </article>`,
     )
@@ -564,27 +547,27 @@ function pageHtml(): string {
     ${reelHtml()}
 
     <section class="section figures" id="figures">
-      <div class="figures-pin" style="--steps:${pinSteps}">
-        <div class="figures-sticky">
+      <div class="stat-pin">
+        <div class="stat-sticky">
           <div class="wrap figures-frame">
             <div class="sec-head">
               <div class="sec-label"><span class="sec-no">03</span><span class="sec-en" lang="en">Figures</span></div>
               <h2>这一季的数字</h2>
               <p class="lede">合作达人、播放、互动、市场和交付视频。下面的数字与图表都是示例，改数据文件就会一起变。</p>
             </div>
-            <div class="giant-stage">${giants}<div class="giant-summary" aria-hidden="true">${summaryRows}</div></div>
-            <p class="giant-index" aria-hidden="true"><span class="giant-index-current">01</span> / ${String(pinSteps).padStart(2, "0")}</p>
+            <div class="stat-viewport">
+              <div class="stat-row">
+                ${statCards}
+                <article class="stat-card stat-overview">
+                  <p class="stat-card-label">一览</p>
+                  <ul>${overview}</ul>
+                </article>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-      <div class="wrap figures-rest reveal scroll-panel">
-        ${stats ? `<div class="stat-grid">${stats}</div>` : ""}
-        <div class="chart-layout">
-          ${seriesHtml()}
-          ${marketsHtml()}
-        </div>
-        <p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p>
-      </div>
+      ${stats ? `<div class="wrap figures-quiet"><div class="stat-grid">${stats}</div><p class="footnote">示例数据 · 编辑 <code>src/data/content.ts</code></p></div>` : ""}
     </section>
 
     <section class="section works reveal" id="works">
@@ -934,11 +917,10 @@ nav?.addEventListener("click", (event) => {
 const header = document.querySelector(".site-header");
 const progress = document.querySelector<HTMLElement>(".scroll-progress");
 const navAnchors = [...document.querySelectorAll<HTMLAnchorElement>(".nav-links a")];
-const figuresPin = document.querySelector<HTMLElement>(".figures-pin");
-const figuresSticky = document.querySelector<HTMLElement>(".figures-sticky");
-const giantSlides = [...document.querySelectorAll<HTMLElement>(".giant")];
-const giantSummary = document.querySelector<HTMLElement>(".giant-summary");
-const giantIndex = document.querySelector<HTMLElement>(".giant-index-current");
+const statPin = document.querySelector<HTMLElement>(".stat-pin");
+const statSticky = document.querySelector<HTMLElement>(".stat-sticky");
+const statRow = document.querySelector<HTMLElement>(".stat-row");
+const statViewport = document.querySelector<HTMLElement>(".stat-viewport");
 const depthNodes = [...document.querySelectorAll<HTMLElement>("[data-depth]")];
 const scrollPanels = [...document.querySelectorAll<HTMLElement>(".scroll-panel")];
 const pinQuery = window.matchMedia("(min-width: 900px)");
@@ -963,29 +945,18 @@ function splitHeading(el: HTMLElement): void {
 
 document.querySelectorAll<HTMLElement>("h1, .sec-head h2, blockquote:not(.instagram-media)").forEach(splitHeading);
 
-function clearGiantMotion(): void {
-  for (const slide of giantSlides) {
-    slide.style.opacity = "";
-    slide.style.transform = "";
-    slide.style.zIndex = "";
-  }
-  if (giantSummary) {
-    giantSummary.style.opacity = "";
-    giantSummary.style.transform = "";
-    giantSummary.style.zIndex = "";
-  }
+function clearStatMotion(): void {
+  if (statRow) statRow.style.transform = "";
 }
 
-function finishGiantNumbers(): void {
-  for (const slide of giantSlides) {
-    const num = slide.querySelector<HTMLElement>("[data-count]");
-    if (!num) continue;
+function finishStatNumbers(): void {
+  document.querySelectorAll<HTMLElement>(".stat-card [data-count]").forEach((num) => {
     const target = Number(num.dataset.count);
     const decimals = Number(num.dataset.decimals ?? "0");
-    if (!Number.isFinite(target)) continue;
+    if (!Number.isFinite(target)) return;
     num.dataset.counted = "1";
     num.textContent = formatStat(target, decimals);
-  }
+  });
 }
 
 let scrollQueued = false;
@@ -995,39 +966,20 @@ function paintScroll(): void {
   header?.classList.toggle("is-scrolled", y > 8);
   const max = document.documentElement.scrollHeight - window.innerHeight;
   if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`;
-  const pinOn = document.documentElement.classList.contains("is-pin-figures");
-  if (pinOn && figuresPin && figuresSticky && giantSlides.length) {
-    const rect = figuresPin.getBoundingClientRect();
-    const stickyH = figuresSticky.offsetHeight;
-    const scrollable = figuresPin.offsetHeight - stickyH;
-    const steps = giantSlides.length + (giantSummary ? 1 : 0);
-    const seen = rect.top < window.innerHeight;
+  const pinOn = document.documentElement.classList.contains("is-pin-stats");
+  if (pinOn && statPin && statSticky && statRow && statViewport) {
+    const rect = statPin.getBoundingClientRect();
+    const scrollable = statPin.offsetHeight - statSticky.offsetHeight;
     const progressPin = scrollable <= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / scrollable));
-    const pos = seen ? progressPin * (steps - 1) : 0;
-    let active = 0;
-    let activeOpacity = -1;
-    const place = (el: HTMLElement, index: number) => {
-      const dist = Math.abs(pos - index);
-      let opacity = !seen || dist >= 0.7 ? 0 : 1 - dist / 0.7;
-      if (opacity < 0.12) opacity = 0;
-      const shift = (index - pos) * 380;
-      el.style.opacity = opacity.toFixed(3);
-      el.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
-      el.style.zIndex = opacity > 0.45 ? "1" : "0";
-      if (opacity > activeOpacity) {
-        activeOpacity = opacity;
-        active = index;
-      }
-      return opacity;
-    };
-    giantSlides.forEach((slide, index) => {
-      if (place(slide, index) > 0.62) {
-        const num = slide.querySelector<HTMLElement>("[data-count]");
-        if (num && num.dataset.counted !== "1") animateCount(num);
-      }
+    const maxShift = Math.max(0, statRow.scrollWidth - statViewport.clientWidth);
+    statRow.style.transform = `translate3d(${(-maxShift * progressPin).toFixed(1)}px, 0, 0)`;
+    const view = statViewport.getBoundingClientRect();
+    statRow.querySelectorAll<HTMLElement>("[data-count]").forEach((num) => {
+      const card = num.closest(".stat-card");
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      if (box.left < view.right - 24 && box.right > view.left + 24) animateCount(num);
     });
-    if (giantSummary) place(giantSummary, giantSlides.length);
-    if (giantIndex) giantIndex.textContent = String(active + 1).padStart(2, "0");
   }
   if (document.documentElement.classList.contains("has-scroll-link")) {
     const start = window.innerHeight * 0.94;
@@ -1093,11 +1045,11 @@ const intro = document.querySelector<HTMLElement>("#intro");
 const figuresFrame = document.querySelector<HTMLElement>(".figures-frame");
 
 function syncPinMode(): void {
-  const on = !reduceMotion && pinQuery.matches && giantSlides.length > 1;
-  document.documentElement.classList.toggle("is-pin-figures", on);
+  const on = !reduceMotion && finePointer && pinQuery.matches && Boolean(statRow);
+  document.documentElement.classList.toggle("is-pin-stats", on);
   if (!on) {
-    clearGiantMotion();
-    finishGiantNumbers();
+    clearStatMotion();
+    finishStatNumbers();
   }
 }
 
@@ -1111,7 +1063,7 @@ if (reduceMotion) {
   intro?.remove();
   document.documentElement.classList.add("is-ready");
   document.querySelectorAll(".reveal, .figures-frame").forEach((el) => el.classList.add("in"));
-  finishGiantNumbers();
+  finishStatNumbers();
 } else {
   document.documentElement.classList.add("is-ready");
   window.setTimeout(() => intro?.remove(), 1600);
@@ -1124,9 +1076,8 @@ if (reduceMotion) {
         if (!entry.isIntersecting) continue;
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
-        const pinOn = document.documentElement.classList.contains("is-pin-figures");
         entry.target.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
-          if (pinOn && el.closest(".giant")) return;
+          if (el.closest(".stat-card")) return;
           animateCount(el);
         });
       }
@@ -1152,7 +1103,7 @@ if (finePointer && !reduceMotion && window.matchMedia("(min-width: 900px)").matc
   dot.className = "cursor-dot";
   dot.setAttribute("aria-hidden", "true");
   document.body.appendChild(dot);
-  const hotSelector = "a, button, .card, .stat, .giant, .account-card, .reel-copy, .filter-btn";
+  const hotSelector = "a, button, .card, .stat, .stat-card, .account-card, .reel-copy, .filter-btn";
   document.addEventListener(
     "pointermove",
     (event) => {
