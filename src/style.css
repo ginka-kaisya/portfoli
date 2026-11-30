@@ -582,6 +582,134 @@ h2 {
   font-size: 0.82rem;
 }
 
+.stat-viewport {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.2rem;
+  padding-bottom: 0.6rem;
+}
+
+.stat-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.9rem;
+  width: max-content;
+}
+
+.stat-card {
+  flex: 0 0 min(78vw, 280px);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  min-height: 15.5rem;
+  padding: 1.15rem 1.2rem 1.05rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.stat-card.is-accent {
+  flex-basis: min(86vw, 340px);
+  background: #f7efe8;
+  border-color: rgba(193, 125, 98, 0.45);
+}
+
+.stat-overview {
+  flex-basis: min(88vw, 360px);
+}
+
+.stat-icon {
+  color: var(--sage-deep);
+  margin-bottom: 0.85rem;
+}
+
+.stat-card-label {
+  color: var(--muted);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+}
+
+.stat-card-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.12em;
+  margin-top: 0.35rem;
+  color: var(--peach-deep);
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 3vw, 3.35rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.stat-card.is-accent .stat-card-value {
+  font-size: clamp(2.8rem, 3.6vw, 3.9rem);
+}
+
+.stat-card.is-sales .stat-card-value {
+  font-size: clamp(1.7rem, 2.4vw, 2.4rem);
+}
+
+.stat-card-value .unit,
+.stat-card-value .yen {
+  color: var(--muted);
+  font-size: 0.42em;
+}
+
+.stat-card-hint {
+  margin-top: 0.55rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 2.4rem;
+  margin-top: auto;
+  color: var(--sage-deep);
+}
+
+.spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.spark-note {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.stat-overview ul {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+}
+
+.stat-overview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.42rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+}
+
+.stat-overview li span { color: var(--muted); }
+.stat-overview li strong {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--peach-deep);
+}
+
+.figures-quiet { margin-top: 0.2rem; }
+
 .figures-rest { margin-top: 0.4rem; }
 
 .figures-rest .stat-grid {
@@ -1772,16 +1900,11 @@ html.has-scroll-link .collabs .wrap,
 .reveal.in { opacity: 1; transform: none; }
 
 @media (min-width: 900px) {
-  html.is-pin-figures .figures {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
+  html.is-pin-stats .figures { padding-bottom: 1.5rem; }
 
-  html.is-pin-figures .figures-pin {
-    height: calc(var(--steps) * 100dvh);
-  }
+  html.is-pin-stats .stat-pin { height: 200dvh; }
 
-  html.is-pin-figures .figures-sticky {
+  html.is-pin-stats .stat-sticky {
     position: sticky;
     top: var(--header-h);
     z-index: 1;
@@ -1790,68 +1913,10 @@ html.has-scroll-link .collabs .wrap,
     align-items: center;
   }
 
-  html.is-pin-figures .figures-frame {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+  html.is-pin-stats .stat-viewport { overflow: hidden; }
+
+  html.is-pin-stats .figures-frame {
     width: min(1120px, calc(100% - var(--gutter) * 2));
-    height: 100%;
-    padding: 1.1rem 0 1.4rem;
-  }
-
-  html.is-pin-figures .figures-frame .sec-head {
-    margin-bottom: 0.35rem;
-  }
-
-  html.is-pin-figures .figures-frame .lede {
-    margin-top: 0.35rem;
-  }
-
-  html.is-pin-figures .giant-stage {
-    position: relative;
-    flex: 1 1 auto;
-    display: block;
-    min-height: 52vh;
-    overflow: hidden;
-  }
-
-  html.is-pin-figures .giant {
-    position: absolute;
-    inset: 0;
-    border-top: 0;
-    padding: 0;
-    opacity: 0;
-    grid-template-columns: minmax(0, 1.4fr) minmax(12rem, 0.62fr);
-    gap: 1rem 2rem;
-  }
-
-  html.is-pin-figures .giant-num {
-    font-size: clamp(5.6rem, min(34vh, 16vw), 15rem);
-  }
-
-  html.is-pin-figures .giant.is-sales .giant-num {
-    font-size: clamp(2.4rem, min(13vh, 6.6vw), 7rem);
-  }
-
-  html.is-pin-figures .giant-label {
-    font-size: clamp(1.7rem, 3vw, 2.8rem);
-  }
-
-  html.is-pin-figures .giant-index {
-    display: block;
-  }
-
-  html.is-pin-figures .giant-summary {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    opacity: 0;
-  }
-
-  html.is-pin-figures .figures-rest {
-    padding: 0.5rem 0 5.2rem;
   }
 }
 
