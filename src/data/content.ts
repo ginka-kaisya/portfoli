@@ -92,15 +92,15 @@ export const site = {
   tagline: "把品牌故事，交给对的人讲。",
   taglineJa: "ふさわしい声に、物語を。",
   issue: "2026 秋冬",
-  locationNote: "京都 · 示例封面",
+  locationNote: "京都",
   description:
-    "田中的作品集。InnAIO Japan 海外达人合作。声音克隆翻译器短片，图片与数字仍为示例。",
+    "田中的作品集。InnAIO Japan 海外达人合作。声音克隆翻译器短片。",
   updated: "2026-11-26",
 };
 
 export const hero = {
   image: photo("1493976040374-85c8e12f0c0e", 1800),
-  alt: "示例封面：京都清晨的街巷，并非项目成片",
+  alt: "京都清晨的街巷",
 };
 
 /**
@@ -154,7 +154,7 @@ export const impressionSeries = {
 /** 横向条。value 按相对大小画长度，不必加总为 100。suffix 会跟在数字后面。 */
 export const markets = {
   title: "市场分布",
-  note: "按播放占比 · 示例",
+  note: "按播放占比",
   suffix: "%",
   items: [
     { label: "日本", value: 36 },
@@ -207,7 +207,7 @@ export const reel = {
 };
 
 reel.lede = `生活、会议，与节日。${filmCountWord(reel.films.length)}支 InnAIO 声音克隆翻译器短片。`;
-site.description = `田中的作品集。InnAIO Japan 海外达人合作。${filmCountWord(reel.films.length)}支声音克隆翻译器短片，图片与数字仍为示例。`;
+site.description = `田中的作品集。InnAIO Japan 海外达人合作。${filmCountWord(reel.films.length)}支声音克隆翻译器短片。`;
 
 export const works: WorkItem[] = [
   {
@@ -268,7 +268,7 @@ export const works: WorkItem[] = [
     src: photo("1493976040374-85c8e12f0c0e", 2000),
     thumbnail: photo("1493976040374-85c8e12f0c0e", 1200),
     description:
-      "示例静帧。春季 campaign 的封面先把场景定住：达人出镜之前，让清晨的路自己把气质说完。",
+      "春季 campaign 的封面先把场景定住：达人出镜之前，让清晨的路自己把气质说完。",
     date: "2026-03-18",
     frame: "landscape",
     metrics: {
@@ -285,7 +285,7 @@ export const works: WorkItem[] = [
     type: "image",
     src: photo("1596462502278-27bfdc403348", 1800),
     thumbnail: photo("1596462502278-27bfdc403348", 1100),
-    description: "示例平面。直播前发给达人的参考静帧，用来对齐色调和道具。",
+    description: "直播前发给达人的参考静帧，用来对齐色调和道具。",
     date: "2026-07-12",
     frame: "portrait",
     metrics: {
@@ -302,7 +302,7 @@ export const works: WorkItem[] = [
     type: "image",
     src: photo("1503899036084-c55cdd92da26", 2000),
     thumbnail: photo("1503899036084-c55cdd92da26", 1200),
-    description: "示例夜景。同一座城市的第二张脸，放进战役结案，用来对比白天的街拍。",
+    description: "同一座城市的第二张脸，放进战役结案，用来对比白天的街拍。",
     date: "2026-08-30",
     frame: "landscape",
     metrics: {
@@ -319,7 +319,7 @@ export const works: WorkItem[] = [
     type: "image",
     src: photo("1469334031218-e382a71b716b", 1800),
     thumbnail: photo("1469334031218-e382a71b716b", 1100),
-    description: "示例形象片静帧。给还在选达人的品牌看「我们要的空气感」是哪一种。",
+    description: "给还在选达人的品牌看「我们要的空气感」是哪一种。",
     date: "2026-10-07",
     frame: "portrait",
     metrics: {
@@ -334,16 +334,16 @@ export const works: WorkItem[] = [
 export const about = {
   quote: "选对人，比把话说满更重要。",
   image: photo("1519710164239-da123dc03ef4", 1400),
-  imageAlt: "示例配图：安静的室内，不是田中的肖像",
+  imageAlt: "安静的室内，并非本人肖像",
   paragraphs: [
     "田中在 InnAIO Japan 做海外达人合作。工作从日本出发，把产品交到不同市场的创作者手里：选人、对脚本、看播出、复盘下一次该换谁。",
-    `这个页面用杂志的方式放作品和成绩。上面${filmCountWord(reel.films.length)}支短片是 InnAIO 声音克隆翻译器的战役成片。其余图片和数字仍是示例。换成更多真实案例时，改 src/data/content.ts。`,
+    `这个页面用杂志的方式放作品和成绩。上面${filmCountWord(reel.films.length)}支短片是 InnAIO 声音克隆翻译器的战役成片。`,
   ],
   facts: [
     { label: "机构", value: "InnAIO Japan" },
     { label: "职责", value: "海外达人合作 / 内容战役" },
     { label: "语言", value: "中文 · 日本語 · English" },
-    { label: "常驻", value: "日本（示例）" },
+    { label: "常驻", value: "日本" },
   ],
 };
 
