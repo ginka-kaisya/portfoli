@@ -343,7 +343,7 @@ export const about = {
     { label: "机构", value: "InnAIO Japan" },
     { label: "职责", value: "海外达人合作 / 内容战役" },
     { label: "语言", value: "中文 · 日本語 · 粤语" },
-    { label: "常驻", value: "日本" },
+    { label: "擅长平台", value: "Instagram · X · 独立站" },
   ],
 };
 

@@ -1355,7 +1355,11 @@ blockquote {
   letter-spacing: 0.08em;
 }
 
-.facts dd { margin: 0.15rem 0 0; }
+.facts dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: break-word;
+  line-height: 1.45;
+}
 
 .contact .lede { margin-bottom: 1.5rem; }
 
