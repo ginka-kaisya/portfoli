@@ -2,6 +2,15 @@
  * 整站文案、作品和数据都在这个文件里改。
  * 保存后刷新页面即可。部署见 README。
  *
+ * 加一部真实成片：只在下面的 `films` 数组加一项。
+ * id 用英文且不要重复；series 填 `series` 里已有的 id；date 用 YYYY-MM-DD。
+ * mp4 和封面放进 public/media/，src / poster 写成 "media/文件名"（不要加开头的斜杠）。
+ * 首页「最近の作品」每个系列只留最新的一支，再取其中最新的三个系列。
+ * 同一系列里更新的成片会换掉首页上较旧的那一支；旧片仍在全部作品页。
+ *
+ * 加一个系列：在 `series` 数组加一项。id 用英文短名，nameZh / nameJa 是栏目名，blurb 是一行说明。
+ * 全部作品页会按这个数组分组，并多出一个筛选。
+ *
  * 作品字段：
  * - id            英文短 id，用于分享链接 ?work=id，不要重复
  * - title         标题
@@ -165,101 +174,145 @@ export const markets = {
   ],
 };
 
+export type SeriesItem = {
+  id: string;
+  nameZh: string;
+  nameJa: string;
+  blurb: string;
+};
+
+/** 全部作品页的系列。顺序就是页面上的栏目顺序。 */
+export const series: SeriesItem[] = [
+  {
+    id: "pastel",
+    nameZh: "粉彩小剧场",
+    nameJa: "パステルシアター",
+    blurb: "粉彩底上的贴纸短剧：日常拌嘴，或一句一句的节日祝福。",
+  },
+  {
+    id: "business",
+    nameZh: "商务写实",
+    nameJa: "ビジネス",
+    blurb: "俯拍会议与日英字幕，把翻译放进正经场合。",
+  },
+  {
+    id: "holiday",
+    nameZh: "节日温情",
+    nameJa: "ホリデー",
+    blurb: "节日静物与礼物，画面自己慢慢动。",
+  },
+];
+
+export type Film = {
+  id: string;
+  titleZh: string;
+  titleJa: string;
+  /** series 数组里的 id */
+  series: string;
+  date: string;
+  /** 平台或市场，例如 "Instagram"、"B2B" */
+  platform: string;
+  src: string;
+  poster: string;
+  duration: string;
+  /** CSS 宽高比，例如 "1080 / 1920" */
+  ratio: string;
+  description?: string;
+};
+
+/** 真实成片。新作品只加在这里。同一系列里日期最新的一支会出现在首页。 */
+export const films: Film[] = [
+  {
+    id: "merry-christmas",
+    titleZh: "多语种的圣诞祝福",
+    titleJa: "多言語でメリークリスマス",
+    series: "pastel",
+    date: "2026-12-03",
+    platform: "节日 / 社媒短视频",
+    src: "media/merry-christmas.mp4",
+    poster: "media/merry-christmas.jpg",
+    duration: "0:30",
+    ratio: "1080 / 1920",
+    description:
+      "贴纸定格。吉祥物戴上圣诞帽装点圣诞树，每颗彩球用一种语言说圣诞快乐。片尾是「あなたの声を、あらゆる言語で。」",
+  },
+  {
+    id: "pizza-chicken",
+    titleZh: "披萨还是炸鸡？跨语言日常",
+    titleJa: "ピザ？チキン？",
+    series: "pastel",
+    date: "2026-11-26",
+    platform: "Instagram",
+    src: "media/pizza-chicken.mp4",
+    poster: "media/pizza-chicken.jpg",
+    duration: "0:29",
+    ratio: "1080 / 1920",
+    description: "日语和韩语的一对拌嘴：今晚披萨，还是炸鸡。翻译器把话接上。片尾是「言葉の壁を、なくそう。」",
+  },
+  {
+    id: "global-meeting",
+    titleZh: "无界商务会议",
+    titleJa: "スムーズなグローバル会議",
+    series: "business",
+    date: "2026-11-18",
+    platform: "B2B",
+    src: "media/global-meeting.mp4",
+    poster: "media/global-meeting.jpg",
+    duration: "0:15",
+    ratio: "832 / 1056",
+    description: "俯拍一场跨国会议，设备放在桌面中央，日英字幕一起走。片尾是「言葉の壁を越えて、ビジネスをもっとスムーズに。」",
+  },
+  {
+    id: "holiday-gift",
+    titleZh: "完美的节日礼物",
+    titleJa: "最高のホリデーギフト",
+    series: "holiday",
+    date: "2026-11-08",
+    platform: "节日",
+    src: "media/holiday-gift.mp4",
+    poster: "media/holiday-gift.jpg",
+    duration: "0:10",
+    ratio: "720 / 1280",
+    description: "深绿、朱红和金。翻译器被放在礼物的位置，画面自己慢慢动，没有字幕。",
+  },
+];
+
+function featuredFilms(count: number): Film[] {
+  const newestInSeries = series
+    .map((group) =>
+      films
+        .filter((film) => film.series === group.id)
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0],
+    )
+    .filter((film): film is Film => Boolean(film));
+  return newestInSeries
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, count);
+}
+
 export const reel = {
   title: "最近の作品",
   lede: "",
-  films: [
-    {
-      id: "pizza-chicken",
-      issue: "01",
-      titleJa: "ピザ？チキン？",
-      titleZh: "披萨还是炸鸡？跨语言日常",
-      category: "社媒短视频 / Lifestyle",
-      duration: "0:29",
-      src: "media/pizza-chicken.mp4",
-      poster: "media/pizza-chicken.jpg",
-      ratio: "1080 / 1920",
-    },
-    {
-      id: "global-meeting",
-      issue: "02",
-      titleJa: "スムーズなグローバル会議",
-      titleZh: "无界商务会议",
-      category: "B2B",
-      duration: "0:15",
-      src: "media/global-meeting.mp4",
-      poster: "media/global-meeting.jpg",
-      ratio: "832 / 1056",
-    },
-    {
-      id: "holiday-gift",
-      issue: "03",
-      titleJa: "最高のホリデーギフト",
-      titleZh: "完美的节日礼物",
-      category: "节日 / 产品展示",
-      duration: "0:10",
-      src: "media/holiday-gift.mp4",
-      poster: "media/holiday-gift.jpg",
-      ratio: "720 / 1280",
-    },
-    // 下一支加在这里：复制上面一项，改 id、文案和 src。id 用英文且不要重复，并在 works 里加同一条，点开才能有声播放。
-  ] satisfies ReelFilm[],
+  films: featuredFilms(3).map((film, index) => {
+    const group = series.find((item) => item.id === film.series);
+    return {
+      id: film.id,
+      issue: String(index + 1).padStart(2, "0"),
+      titleJa: film.titleJa,
+      titleZh: film.titleZh,
+      category: group?.nameZh ?? film.platform,
+      duration: film.duration,
+      src: film.src,
+      poster: film.poster,
+      ratio: film.ratio,
+    };
+  }) satisfies ReelFilm[],
 };
 
 reel.lede = `生活、会议，与节日。${filmCountWord(reel.films.length)}支 InnAIO 声音克隆翻译器短片。`;
 site.description = `田中的作品集。InnAIO Japan 海外达人合作。${filmCountWord(reel.films.length)}支声音克隆翻译器短片。`;
 
 export const works: WorkItem[] = [
-  {
-    id: "pizza-chicken",
-    title: "披萨还是炸鸡？跨语言日常",
-    titleJa: "ピザ？チキン？",
-    category: "社媒短视频 / Lifestyle",
-    type: "video",
-    src: "media/pizza-chicken.mp4",
-    thumbnail: "media/pizza-chicken.jpg",
-    description:
-      "日语和韩语的一对拌嘴：今晚披萨，还是炸鸡。翻译器把话接上。片尾是「言葉の壁を、なくそう。」",
-    date: "2026-11-26",
-    frame: "portrait",
-    ratio: "1080 / 1920",
-    duration: "0:29",
-    span: 4,
-    example: false,
-  },
-  {
-    id: "global-meeting",
-    title: "无界商务会议",
-    titleJa: "スムーズなグローバル会議",
-    category: "B2B",
-    type: "video",
-    src: "media/global-meeting.mp4",
-    thumbnail: "media/global-meeting.jpg",
-    description:
-      "俯拍一场跨国会议，设备放在桌面中央，日英字幕一起走。片尾是「言葉の壁を越えて、ビジネスをもっとスムーズに。」",
-    date: "2026-11-26",
-    frame: "portrait",
-    ratio: "832 / 1056",
-    duration: "0:15",
-    span: 4,
-    example: false,
-  },
-  {
-    id: "holiday-gift",
-    title: "完美的节日礼物",
-    titleJa: "最高のホリデーギフト",
-    category: "节日 / 产品展示",
-    type: "video",
-    src: "media/holiday-gift.mp4",
-    thumbnail: "media/holiday-gift.jpg",
-    description: "深绿、朱红和金。翻译器被放在礼物的位置，画面自己慢慢动，没有字幕。",
-    date: "2026-11-26",
-    frame: "portrait",
-    ratio: "720 / 1280",
-    duration: "0:10",
-    span: 4,
-    example: false,
-  },
   {
     id: "morning-path",
     title: "清晨的参道",

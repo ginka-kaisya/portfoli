@@ -3,15 +3,18 @@ import {
   accounts,
   collabs,
   contact,
+  films,
   highlights,
   impressionSeries,
   lifetime,
   markets,
   reel,
+  series,
   site,
   works,
   hero,
   type CollabReel,
+  type Film,
   type WorkItem,
   type WorkMetrics,
 } from "./data/content";
@@ -61,6 +64,39 @@ function youtubeId(input: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isCatalogPage(): boolean {
+  return /(?:^|\/)works\.html?$/.test(location.pathname);
+}
+
+function videoGuard(): string {
+  return `playsinline controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture`;
+}
+
+function filmToWork(film: Film): WorkItem {
+  const group = series.find((item) => item.id === film.series);
+  return {
+    id: film.id,
+    title: film.titleZh,
+    titleJa: film.titleJa,
+    category: group ? `${group.nameZh}` : film.platform,
+    type: "video",
+    src: film.src,
+    thumbnail: film.poster,
+    description: film.description ?? group?.blurb ?? "",
+    date: film.date,
+    frame: "portrait",
+    ratio: film.ratio,
+    duration: film.duration,
+    example: false,
+  };
+}
+
+function findWork(id: string): WorkItem | undefined {
+  const film = films.find((item) => item.id === id);
+  if (film) return filmToWork(film);
+  return works.find((item) => item.id === id);
 }
 
 function isDirectVideo(src: string): boolean {
@@ -148,7 +184,7 @@ function playerMarkup(work: WorkItem, autoplay: boolean, cover: boolean): string
   }
   if (work.type === "video" && isDirectVideo(work.src)) {
     const coverFit = cover && !work.ratio ? " is-cover" : "";
-    return `<video class="player-frame${coverFit}" controls playsinline ${autoplay ? "autoplay" : ""} poster="${esc(withBase(work.thumbnail))}" src="${esc(withBase(work.src))}"></video>`;
+    return `<video class="player-frame${coverFit}" controls ${videoGuard()} ${autoplay ? "autoplay" : ""} poster="${esc(withBase(work.thumbnail))}" src="${esc(withBase(work.src))}"></video>`;
   }
   if (work.type === "video") {
     return `<div class="player-fallback"><p>这条链接暂时不能内嵌播放。</p><p><a href="${esc(work.src)}" target="_blank" rel="noopener noreferrer">在新窗口打开</a></p></div>`;
@@ -205,7 +241,7 @@ function reelHtml(): string {
       (film, index) => `<article class="reel-item" style="--i:${index}">
         <div class="reel-stage" style="--ar: ${esc(film.ratio)}">
           <img class="reel-poster" alt="" src="${esc(withBase(film.poster))}">
-          <video muted loop playsinline preload="none" poster="${esc(withBase(film.poster))}" src="${esc(withBase(film.src))}"></video>
+          <video muted loop preload="none" ${videoGuard()} poster="${esc(withBase(film.poster))}" src="${esc(withBase(film.src))}"></video>
           <button type="button" class="reel-hit" data-open="${esc(film.id)}" aria-label="有声播放「${esc(film.titleZh)}」">${iconPlayMark()}</button>
         </div>
         <button type="button" class="reel-copy" data-open="${esc(film.id)}">
@@ -232,7 +268,10 @@ function reelHtml(): string {
     <div class="reel-scroll">
       <div class="reel-row" style="--reel-h: ${stageHeight}">${films}</div>
     </div>
-    <div class="wrap">${aiNoteHtml()}</div>
+    <div class="wrap">
+      <p class="reel-more"><a href="${esc(withBase("works.html"))}">查看全部作品 <span lang="ja">すべての作品</span></a></p>
+      ${aiNoteHtml()}
+    </div>
   </section>`;
 }
 
@@ -469,6 +508,7 @@ function pageHtml(): string {
     <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">目录</button>
     <nav id="nav-links" class="nav-links" aria-label="页内">
       <a href="#featured">近作</a>
+      <a href="${esc(withBase("works.html"))}">全部作品</a>
       <a href="#figures">数据</a>
       <a href="#works">作品</a>
       ${collabs.items.length ? `<a href="#collabs">合作</a>` : ""}
@@ -570,12 +610,239 @@ function pageHtml(): string {
   <dialog class="lightbox" id="lightbox" aria-labelledby="lb-title"></dialog>`;
 }
 
+document.addEventListener("contextmenu", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest("video, .reel-stage, .catalog-stage, .card-media, .lb-media, .feature-stage")) {
+    event.preventDefault();
+  }
+});
+
+function bootCatalog(root: HTMLElement): void {
+  const homeHref = withBase("index.html");
+  let active = new URLSearchParams(location.search).get("series") ?? "all";
+  if (active !== "all" && !series.some((item) => item.id === active)) active = "all";
+
+  function cardHtml(film: Film): string {
+    return `<article class="catalog-card">
+      <div class="catalog-stage" style="--ar: ${esc(film.ratio)}">
+        <img class="reel-poster" alt="" src="${esc(withBase(film.poster))}">
+        <video muted loop preload="none" ${videoGuard()} poster="${esc(withBase(film.poster))}" src="${esc(withBase(film.src))}"></video>
+        <button type="button" class="reel-hit" data-open="${esc(film.id)}" aria-label="有声播放「${esc(film.titleZh)}」">${iconPlayMark()}</button>
+      </div>
+      <div class="catalog-copy">
+        <h3 lang="ja">${esc(film.titleJa)}</h3>
+        <p class="reel-zh">${esc(film.titleZh)}</p>
+        <p class="reel-kicker">${esc(film.platform)} · ${esc(film.duration)} · <time datetime="${esc(film.date)}">${esc(formatDate(film.date))}</time></p>
+      </div>
+    </article>`;
+  }
+
+  function listHtml(filter: string): string {
+    const groups = series
+      .map((group) => ({
+        group,
+        items: films
+          .filter((film) => film.series === group.id && (filter === "all" || filter === group.id))
+          .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+      }))
+      .filter((entry) => entry.items.length);
+    if (!groups.length) return `<p class="empty">这个系列还没有作品。</p>`;
+    return groups
+      .map(({ group, items }) => {
+        return `<section class="catalog-series reveal" data-series="${esc(group.id)}">
+          <header class="catalog-series-head">
+            <p class="sec-label"><span class="sec-en" lang="ja">${esc(group.nameJa)}</span></p>
+            <h2>${esc(group.nameZh)}</h2>
+            <p class="lede">${esc(group.blurb)}</p>
+            <p class="catalog-count">${items.length} 支</p>
+          </header>
+          <div class="catalog-row">${items.map(cardHtml).join("")}</div>
+        </section>`;
+      })
+      .join("");
+  }
+
+  const chips = [{ id: "all", label: "全部" }, ...series.map((item) => ({ id: item.id, label: item.nameZh }))];
+
+  function shell(): string {
+    return `<div class="scroll-progress" aria-hidden="true"></div>
+    <p class="edge-mark" lang="en">Works · ${esc(site.issue)}</p>
+    <header class="site-header">
+      <a class="brand" href="${esc(homeHref)}">
+        <span class="brand-mark" aria-hidden="true">${esc(site.name.slice(0, 1))}</span>
+        <span class="brand-name">${esc(site.name)}</span>
+      </a>
+      <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">目录</button>
+      <nav id="nav-links" class="nav-links" aria-label="页内">
+        <a href="${esc(homeHref)}">首页</a>
+        <a href="${esc(withBase("works.html"))}" class="is-current" aria-current="page">全部作品</a>
+      </nav>
+      <p class="issue-label">${esc(site.issue)}</p>
+    </header>
+    <main id="content">
+      <section class="section catalog-page" id="top">
+        <div class="wrap">
+          <div class="sec-head">
+            <div class="sec-label"><span class="sec-no">全</span><span class="sec-en" lang="en">All Works</span></div>
+            <h2>全部作品</h2>
+            <p class="lede" lang="ja">すべての作品</p>
+          </div>
+          <div class="filters" role="tablist" aria-label="系列">${chips
+            .map(
+              (chip, index) =>
+                `<button type="button" class="filter-btn" role="tab" id="series-tab-${index}" aria-selected="${chip.id === active ? "true" : "false"}" data-series="${esc(chip.id)}">${esc(chip.label)}</button>`,
+            )
+            .join("")}</div>
+          <div id="catalog-list">${listHtml(active)}</div>
+          ${aiNoteHtml()}
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <p>© ${esc(site.updated.slice(0, 4))} ${esc(site.name)}</p>
+        <p><a href="${esc(homeHref)}">返回首页</a></p>
+      </div>
+    </footer>
+    <dialog class="lightbox" id="lightbox" aria-labelledby="lb-title"></dialog>`;
+  }
+
+  root.innerHTML = shell();
+  document.title = `全部作品 · ${site.name} ${site.nameEn}`;
+  const list = root.querySelector<HTMLElement>("#catalog-list");
+  const dialog = root.querySelector<HTMLDialogElement>("#lightbox");
+  if (!list || !dialog) throw new Error("全部作品页面结构不完整");
+
+  function render(filter: string): void {
+    active = filter;
+    list!.innerHTML = listHtml(filter);
+    root.querySelectorAll<HTMLButtonElement>("[data-series]").forEach((button) => {
+      button.setAttribute("aria-selected", button.dataset.series === filter ? "true" : "false");
+    });
+    const url = new URL(location.href);
+    if (filter === "all") url.searchParams.delete("series");
+    else url.searchParams.set("series", filter);
+    history.replaceState(null, "", url);
+    watchReveals();
+    bindPreview();
+  }
+
+  function watchReveals(): void {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const nodes = list!.querySelectorAll(".reveal");
+    if (reduce) {
+      nodes.forEach((el) => el.classList.add("in"));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("in");
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08 },
+    );
+    nodes.forEach((el) => observer.observe(el));
+  }
+
+  function bindPreview(): void {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list!.querySelectorAll<HTMLElement>(".catalog-stage").forEach((stage) => {
+      const video = stage.querySelector("video");
+      if (!video || reduce) return;
+      const play = () => {
+        video.muted = true;
+        void video.play().catch(() => undefined);
+        stage.classList.add("is-previewing");
+      };
+      const stop = () => {
+        video.pause();
+        stage.classList.remove("is-previewing");
+      };
+      stage.addEventListener("pointerenter", play);
+      stage.addEventListener("pointerleave", stop);
+    });
+  }
+
+  function openFilm(id: string): void {
+    const work = findWork(id);
+    if (!work) return;
+    list!.querySelectorAll("video").forEach((video) => video.pause());
+    dialog!.classList.remove("is-closing");
+    dialog!.innerHTML = `<div class="lb-layout">
+      <div class="lb-media">${playerMarkup(work, true, false)}</div>
+      <div class="lb-copy">
+        <button type="button" class="lb-close" data-close aria-label="关闭">${iconClose()}</button>
+        <p class="kicker">${esc(work.category)} · ${esc(work.duration ?? "")}</p>
+        <h2 id="lb-title">${esc(work.title)}</h2>
+        ${work.titleJa ? `<p class="lb-ja" lang="ja">${esc(work.titleJa)}</p>` : ""}
+        <p>${esc(work.description)}</p>
+      </div>
+    </div>`;
+    if (!dialog!.open) dialog!.showModal();
+    document.body.classList.add("lock");
+    const video = dialog!.querySelector("video");
+    if (video) {
+      video.muted = false;
+      void video.play().catch(() => undefined);
+    }
+    dialog!.querySelector<HTMLElement>(".lb-close")?.focus();
+  }
+
+  dialog.addEventListener("close", () => {
+    dialog.innerHTML = "";
+    document.body.classList.remove("lock");
+  });
+  dialog.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target === dialog || target.closest("[data-close]")) {
+      if (dialog.open) dialog.close();
+    }
+  });
+  root.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || dialog!.open) return;
+    const open = target.closest<HTMLElement>("[data-open]");
+    if (open?.dataset.open) openFilm(open.dataset.open);
+    const seriesButton = target.closest<HTMLButtonElement>("[data-series]");
+    if (seriesButton?.dataset.series) render(seriesButton.dataset.series);
+  });
+
+  const menuBtn = root.querySelector<HTMLButtonElement>(".menu-btn");
+  const nav = root.querySelector<HTMLElement>("#nav-links");
+  menuBtn?.addEventListener("click", () => {
+    const open = nav?.classList.toggle("is-open") ?? false;
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    menuBtn.textContent = open ? "关闭" : "目录";
+    document.body.classList.toggle("lock", open);
+  });
+
+  const header = root.querySelector(".site-header");
+  const progress = root.querySelector<HTMLElement>(".scroll-progress");
+  const onScroll = () => {
+    header?.classList.toggle("is-scrolled", window.scrollY > 8);
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+  };
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  watchReveals();
+  bindPreview();
+}
+
 let activeFilter = "all";
 let visible: WorkItem[] = works.slice();
 let syncReel = (): void => {};
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("找不到 #app");
+if (isCatalogPage()) {
+  bootCatalog(app);
+} else {
 app.innerHTML = pageHtml();
 document.title = `${site.name} ${site.nameEn} · 海外达人合作`;
 
@@ -624,6 +891,7 @@ function playInline(id: string, origin: HTMLElement): void {
 }
 
 function cycleOf(id: string): WorkItem[] {
+  if (films.some((film) => film.id === id)) return films.map(filmToWork);
   return visible.some((work) => work.id === id) ? visible : works;
 }
 
@@ -679,7 +947,7 @@ function setWorkParam(id: string | null): void {
 }
 
 function openWork(id: string): void {
-  const work = works.find((item) => item.id === id);
+  const work = findWork(id);
   if (!work) return;
   resetInline();
   document.querySelectorAll("video").forEach((video) => video.pause());
@@ -861,7 +1129,9 @@ function paintScroll(): void {
   const mark = y + 96;
   let current = navAnchors[0];
   for (const link of navAnchors) {
-    const id = link.getAttribute("href")?.slice(1);
+    const href = link.getAttribute("href") ?? "";
+    if (!href.startsWith("#")) continue;
+    const id = href.slice(1);
     const section = id ? document.getElementById(id) : null;
     if (!section) continue;
     if (section.offsetTop <= mark) current = link;
@@ -1030,10 +1300,11 @@ bindReel(reduceMotion);
 mountInstagramEmbeds();
 
 const initial = new URL(location.href).searchParams.get("work");
-if (initial && works.some((work) => work.id === initial)) openWork(initial);
+if (initial && findWork(initial)) openWork(initial);
 
 window.addEventListener("popstate", () => {
   const id = new URL(location.href).searchParams.get("work");
-  if (id && works.some((work) => work.id === id)) openWork(id);
+  if (id && findWork(id)) openWork(id);
   else if (dialog.open) dialog.close();
 });
+}
