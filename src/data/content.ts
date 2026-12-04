@@ -29,7 +29,7 @@
  * - ratio         可选。CSS 宽高比，例如 "1080 / 1920"，避免裁掉画面里的字
  * - span          可选。作品墙跨列，不写就按默认节奏
  *
- * 首页「最近の作品」用下面的 reel。成片同时写进 works，作品墙里也能筛到。
+ * 首页「最近の作品」从 `films` 里按系列取最新的三支，不用再抄一份。
  *
  * 本地影片：把 mp4 放进 public/media/，src 写成 "media/你的文件.mp4"
  * YouTube：src 贴观看链接即可，例如 https://www.youtube.com/watch?v=xxxxxxxx
@@ -82,6 +82,7 @@ export type Highlight = {
   decimals: number;
   unit: string;
   hint: string;
+  labelJa?: string;
 };
 
 const photo = (id: string, width: number) =>
@@ -142,7 +143,7 @@ export const highlights: Highlight[] = [
   { label: "累计播放", value: 90, decimals: 0, unit: "万", hint: "跨平台合计" },
   { label: "平均互动率", value: 4.8, decimals: 1, unit: "%", hint: "互动 ÷ 播放" },
   { label: "覆盖市场", value: 12, decimals: 0, unit: "个", hint: "国家与地区" },
-  { label: "交付视频 / 納品動画", value: 111, decimals: 0, unit: "条", hint: "已交付" },
+  { label: "交付视频", labelJa: "納品動画", value: 111, decimals: 0, unit: "条", hint: "已交付" },
 ];
 
 /** 柱状图。value 的单位写在 unit 里，页面会按最大值自动缩放。 */
@@ -309,80 +310,8 @@ export const reel = {
   }) satisfies ReelFilm[],
 };
 
-reel.lede = `生活、会议，与节日。${filmCountWord(reel.films.length)}支 InnAIO 声音克隆翻译器短片。`;
-site.description = `田中的作品集。InnAIO Japan 海外达人合作。${filmCountWord(reel.films.length)}支声音克隆翻译器短片。`;
-
-export const works: WorkItem[] = [
-  {
-    id: "morning-path",
-    title: "清晨的参道",
-    category: "春季新品",
-    type: "image",
-    src: photo("1493976040374-85c8e12f0c0e", 2000),
-    thumbnail: photo("1493976040374-85c8e12f0c0e", 1200),
-    description:
-      "春季 campaign 的封面先把场景定住：达人出镜之前，让清晨的路自己把气质说完。",
-    date: "2026-03-18",
-    frame: "landscape",
-    metrics: {
-      platform: "Instagram",
-      views: "186万",
-      likes: "4.2万",
-      engagementRate: "6.8%",
-    },
-  },
-  {
-    id: "before-swatch",
-    title: "试色之前",
-    category: "直播回顾",
-    type: "image",
-    src: photo("1596462502278-27bfdc403348", 1800),
-    thumbnail: photo("1596462502278-27bfdc403348", 1100),
-    description: "直播前发给达人的参考静帧，用来对齐色调和道具。",
-    date: "2026-07-12",
-    frame: "portrait",
-    metrics: {
-      platform: "Instagram",
-      views: "51万",
-      likes: "2.4万",
-      engagementRate: "5.9%",
-    },
-  },
-  {
-    id: "night-window",
-    title: "橱窗亮起来",
-    category: "城市纪实",
-    type: "image",
-    src: photo("1503899036084-c55cdd92da26", 2000),
-    thumbnail: photo("1503899036084-c55cdd92da26", 1200),
-    description: "同一座城市的第二张脸，放进战役结案，用来对比白天的街拍。",
-    date: "2026-08-30",
-    frame: "landscape",
-    metrics: {
-      platform: "Instagram",
-      views: "77万",
-      likes: "1.9万",
-      engagementRate: "3.6%",
-    },
-  },
-  {
-    id: "sea-cloth",
-    title: "布料与海风",
-    category: "品牌形象",
-    type: "image",
-    src: photo("1469334031218-e382a71b716b", 1800),
-    thumbnail: photo("1469334031218-e382a71b716b", 1100),
-    description: "给还在选达人的品牌看「我们要的空气感」是哪一种。",
-    date: "2026-10-07",
-    frame: "portrait",
-    metrics: {
-      platform: "小红书",
-      views: "120万",
-      likes: "6.8万",
-      engagementRate: "8.2%",
-    },
-  },
-];
+reel.lede = `圣诞、会议，与礼物。${filmCountWord(reel.films.length)}支 InnAIO 声音克隆翻译器短片。`;
+site.description = `田中的作品集。InnAIO Japan 海外达人合作。${filmCountWord(films.length)}支声音克隆翻译器短片。`;
 
 export const about = {
   quote: "选对人，比把话说满更重要。",
@@ -390,7 +319,7 @@ export const about = {
   imageAlt: "安静的室内，并非本人肖像",
   paragraphs: [
     "田中在 InnAIO Japan 做海外达人合作。工作从日本出发，把产品交到不同市场的创作者手里：选人、对脚本、看播出、复盘下一次该换谁。",
-    `这个页面用杂志的方式放作品和成绩。上面${filmCountWord(reel.films.length)}支短片是 InnAIO 声音克隆翻译器的战役成片。`,
+    `这个页面用杂志的方式放作品和成绩。上面${filmCountWord(films.length)}支短片是 InnAIO 声音克隆翻译器的战役成片。`,
   ],
   facts: [
     { label: "机构", value: "InnAIO Japan" },
@@ -413,6 +342,7 @@ export type CollabReel = {
   url: string;
   collaborator: string;
   role: string;
+  roleJa?: string;
   plays?: string;
   sample?: boolean;
 };
@@ -426,25 +356,29 @@ export const collabs = {
     {
       url: "https://www.instagram.com/reel/Dcx_theOefQ/",
       collaborator: "あぴお〻アニヲタの便利な暮らし",
-      role: "红人合作 / インフルエンサーコラボ",
+      role: "红人合作",
+      roleJa: "インフルエンサーコラボ",
       sample: false,
     },
     {
       url: "https://www.instagram.com/p/DbQKhKzTlwE/",
       collaborator: "タナカ|QOLが向上するカンタン暮らし術",
-      role: "红人合作 / インフルエンサーコラボ",
+      role: "红人合作",
+      roleJa: "インフルエンサーコラボ",
       sample: false,
     },
     {
       url: "https://www.instagram.com/reel/DfmJqnwJdu_/",
       collaborator: "もこ｜定時退社を叶えるExcel術",
-      role: "红人合作 / インフルエンサーコラボ",
+      role: "红人合作",
+      roleJa: "インフルエンサーコラボ",
       sample: false,
     },
     {
       url: "https://www.instagram.com/reel/Df4fbOAp_jT/",
       collaborator: "Mona | ハーフ直伝タイ旅行ビギナーマップ",
-      role: "红人合作 / インフルエンサーコラボ",
+      role: "红人合作",
+      roleJa: "インフルエンサーコラボ",
       sample: false,
     },
   ] satisfies CollabReel[],

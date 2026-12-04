@@ -576,6 +576,25 @@ h2 {
   letter-spacing: 0.08em;
 }
 
+.stat-label-ja,
+.lifetime-ja,
+.account-link span + span,
+.about-figure figcaption span + span,
+.collab-role-ja,
+.collab-link span + span,
+.collab-note span,
+.collab-plays span + span {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+}
+
+.account-link span + span,
+.collab-link span + span { border: 0; }
+
 .stat-value {
   display: flex;
   align-items: baseline;
@@ -798,11 +817,17 @@ h2 {
 
 .catalog-copy { margin-top: 0.75rem; }
 
-.catalog-copy h3 {
+.catalog-copy h3,
+.reel-copy h3 {
   font-family: "Noto Serif JP", "Yu Mincho", "Noto Serif SC", serif;
   font-weight: 500;
-  font-size: 1.25rem;
+  text-wrap: pretty;
   line-height: 1.35;
+}
+
+.catalog-copy h3 {
+  font-size: 1.05rem;
+  text-wrap: balance;
 }
 
 @media (max-width: 760px) {
@@ -1314,6 +1339,7 @@ h2 {
   font-family: "Noto Serif JP", "Yu Mincho", "Noto Serif SC", serif;
   font-weight: 500;
   font-size: clamp(1.15rem, 1.45vw, 1.5rem);
+  text-wrap: pretty;
   line-height: 1.35;
   letter-spacing: 0.04em;
 }
